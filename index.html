@@ -156,10 +156,10 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 
 function fail(e){if(e&&e.code==='invalid_argument'){readOnly=true;toast('Vous pouvez consulter mais pas modifier ce carnet.')}else if(e&&e.code==='quota_exceeded'){toast('Le carnet est plein : supprimez d\'anciennes données.')}else toast('Enregistrement impossible pour le moment, réessayez.');render()}
 function saveLocal(){LS.set('carnet',S)}
-async function put(col,id,obj){obj={...obj,maj:new Date().toISOString()};if(db){try{await db.collection(col).doc(id).set(obj)}catch(e){fail(e);throw e}}else{const a=S[col],i=a.findIndex(x=>x.id===id),o={...obj,id};i<0?a.push(o):a[i]=o;saveLocal();render()}}
+async function put(col,id,obj){obj={...obj,maj:new Date().toISOString()};if(db){try{await db.collection(col).doc(id).set(obj)}catch(e){fail(e);throw e}}else{const a=S[col],i=a.findIndex(x=>x.id===id),o={...obj,id};i<0?a.push(o):a[i]=o;saveLocal();syncNote(col,id,o);render()}}
 function ask(msg){return new Promise(res=>{const w=document.createElement('div');w.className='ask';w.innerHTML='<div role="alertdialog" aria-modal="true" aria-labelledby="ask-t"><p id="ask-t"></p><div class="row"><button type="button" class="ghost" data-a="0">Non</button><button type="button" data-a="1">Oui</button></div></div>';w.querySelector('p').textContent=msg;const prev=document.activeElement;const end=v=>{document.removeEventListener('keydown',kd,true);w.remove();prev?.focus?.();res(v)};const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end(false)}};document.addEventListener('keydown',kd,true);w.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('[data-a]');if(x)end(x.dataset.a==='1');else if(e.target===w)end(false)});document.body.appendChild(w);w.querySelector('[data-a="0"]').focus()})}
-async function del(col,id){if(db){try{await db.collection(col).doc(id).delete()}catch(e){fail(e);throw e}}else{S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}}
-async function putCfg(patch){const c={...S.config,...patch};if(db){try{await db.doc('config/main').set(c)}catch(e){fail(e)}}else{S.config=c;saveLocal();render()}}
+async function del(col,id){if(db){try{await db.collection(col).doc(id).delete()}catch(e){fail(e);throw e}}else{const cur=S[col].find(x=>x.id===id);if(cur)syncNote(col,id,{...cur,maj:isoNow()},true);S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}}
+async function putCfg(patch){const c={...S.config,...patch,maj:new Date().toISOString()};if(db){try{await db.doc('config/main').set(c)}catch(e){fail(e)}}else{S.config=c;saveLocal();syncNote('config','main',c);render()}}
 const clean=o=>{const c={...o};delete c.id;return c};
 
 /* ---------- sauvegarde JSON : export et import sans perte ---------- */
@@ -211,9 +211,176 @@ async function importJson(f){
   if(!await ask('Importer « '+f.name+' » ? Fiches ajoutées : '+add+'. Fiches remplacées par leur version plus récente : '+upd+'. Rien ne sera supprimé.'))return;
   LS.set('carnet-avant-import',{le:new Date().toISOString(),donnees:S});
   if(db){let n=0;try{for(const[c,id,o]of plan){await db.collection(c).doc(id).set(o);if(++n%25===0)toast('Import en cours… '+n+' / '+plan.length)}if(cfg)await db.doc('config/main').set(cfg)}catch(e){fail(e);return}}
-  else{for(const[c,id,o]of plan){const a=S[c],i=a.findIndex(x=>x.id===id),v={...o,id};i<0?a.push(v):a[i]=v}if(cfg)S.config=cfg;saveLocal();render()}
+  else{for(const[c,id,o]of plan){const a=S[c],i=a.findIndex(x=>x.id===id),v={...o,id};i<0?a.push(v):a[i]=v;syncNote(c,id,v)}if(cfg){cfg.maj=new Date().toISOString();S.config=cfg;syncNote('config','main',cfg)}saveLocal();render()}
   toast('Import terminé : '+add+' ajoutée'+(add>1?'s':'')+', '+upd+' mise'+(upd>1?'s':'')+' à jour.');
 }
+
+/* ---------- synchronisation entre appareils (Supabase) ----------
+   Seule la clé publique (publishable) figure ici : les données sont protégées
+   par la sécurité au niveau des lignes (chaque compte ne voit que ses fiches).
+   Rien n'est jamais effacé côté serveur : une suppression devient une fiche
+   marquée « supprime » qui garde son contenu, et chaque version remplacée
+   est copiée dans la table fiches_historique. */
+const SUPA={url:'https://zbegsxoiibxlwidtwben.supabase.co',key:'sb_publishable_ommH_mr53rhzPUebWp-U2g_0TN6-e89'};
+const SY={busy:false,err:'',f:{},q:LS.get('sync-file',{}),tomb:LS.get('sync-supprimes',{}),sess:LS.get('sync-session',null),okAt:LS.get('sync-ok',''),h:0};
+const syncOn=()=>!!(SUPA.url&&SUPA.key&&mode==='local');
+const syncSave=()=>{LS.set('sync-file',SY.q);LS.set('sync-supprimes',SY.tomb)};
+const isoNow=()=>new Date().toISOString();
+function syncNote(col,id,data,supprime){
+  if(mode!=='local')return;
+  const d=clean(data||{});
+  SY.q[col+'|'+id]={col,id,data:d,maj:d.maj||'',supprime:!!supprime};
+  if(supprime)SY.tomb[col+'|'+id]={maj:d.maj||'',data:d};
+  syncSave();clearTimeout(SY.h);SY.h=setTimeout(syncNow,1500);
+}
+function jwtInfo(t){try{const p=JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));return{id:p.sub,email:p.email,exp:p.exp}}catch(e){return{}}}
+function setSess(r){
+  const j=jwtInfo(r.access_token);
+  SY.sess={access_token:r.access_token,refresh_token:r.refresh_token,expires_at:+r.expires_at||j.exp||0,user_id:(r.user&&r.user.id)||j.id,email:(r.user&&r.user.email)||j.email||''};
+  LS.set('sync-session',SY.sess);SY.err='';
+}
+const net=(u,o)=>fetch(u,o).catch(()=>{throw Object.assign(new Error('Pas de connexion internet'),{net:true})});
+async function gotrue(path,body){
+  const res=await net(SUPA.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:SUPA.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){const e=new Error(j.msg||j.error_description||j.message||('Erreur '+res.status));e.status=res.status;e.code=j.error_code||j.error;throw e}
+  return j;
+}
+async function token(){
+  const s=SY.sess;if(!s)throw Object.assign(new Error('Non connecté'),{auth:true});
+  if(s.expires_at&&s.expires_at-60>Date.now()/1000)return s.access_token;
+  try{setSess(await gotrue('token?grant_type=refresh_token',{refresh_token:s.refresh_token}))}
+  catch(e){if(e.status>=400&&e.status<500){SY.sess=null;LS.set('sync-session',null);e.auth=true}throw e}
+  return SY.sess.access_token;
+}
+async function rest(path,opt){
+  const t=await token();
+  const res=await net(SUPA.url+'/rest/v1/'+path,{...opt,headers:{apikey:SUPA.key,Authorization:'Bearer '+t,'Content-Type':'application/json',...(opt&&opt.headers)}});
+  if(!res.ok){const j=await res.json().catch(()=>({}));const e=new Error(j.message||('Erreur '+res.status));e.status=res.status;if(res.status===401){SY.sess.expires_at=0}throw e}
+  return res;
+}
+async function push(){
+  const keys=Object.keys(SY.q);
+  for(let i=0;i<keys.length;i+=200){
+    const part=keys.slice(i,i+200).map(k=>[k,SY.q[k]]);
+    await rest('fiches?on_conflict=user_id,col,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part.map(([,r])=>({user_id:SY.sess.user_id,col:r.col,id:r.id,data:r.data,maj:r.maj||'',supprime:r.supprime})))});
+    for(const[k,r]of part)if(SY.q[k]===r)delete SY.q[k];
+    syncSave();
+  }
+}
+function mergeRemoteCfg(rc,rmaj){
+  /* réglages : la version la plus récente gagne, l'autre complète les réglages manquants */
+  const c=S.config||{},lm=c.maj||'',rw=rmaj>lm,win=rw?rc:c,lose=rw?c:rc;
+  const out={...lose,...win},snz={...(lose.snooze||{})};
+  for(const k in (win.snooze||{}))if(!snz[k]||String(win.snooze[k])>String(snz[k]))snz[k]=win.snooze[k];
+  if(Object.keys(snz).length)out.snooze=snz;
+  out.maj=rw?rmaj:lm;if(!out.maj)delete out.maj;
+  let ch=false;
+  if(!same(out,c)){S.config=out;ch=true}
+  const o2={...out},r2={...rc};delete o2.maj;delete r2.maj;
+  if(!same(o2,r2)){S.config={...out,maj:isoNow()};syncNote('config','main',S.config);ch=true}
+  return ch;
+}
+function applyRemote(r){
+  const key=r.col+'|'+r.id,rm=r.maj||'',p=SY.q[key];
+  if(r.col==='config')return r.id==='main'&&r.data&&typeof r.data==='object'?mergeRemoteCfg(r.data,rm):false;
+  if(p&&(p.maj||'')>=rm)return false;
+  if(!COLS.includes(r.col))return false;
+  const a=S[r.col],i=a.findIndex(x=>x.id===r.id),cur=i<0?null:a[i],t=SY.tomb[key];
+  if(r.supprime){
+    if(cur&&(cur.maj||'')>rm)return false;
+    if(!t||(t.maj||'')<rm)SY.tomb[key]={maj:rm,data:r.data};
+    if(i<0)return false;a.splice(i,1);return true;
+  }
+  if(cur&&(cur.maj||'')>=rm)return false;
+  if(t&&(t.maj||'')>=rm)return false;
+  const o={...r.data,maj:rm,id:r.id};i<0?a.push(o):a[i]=o;return true;
+}
+async function pull(){
+  const last=LS.get('sync-depuis','');
+  /* 5 minutes de recouvrement : une fiche déjà reçue est simplement ignorée */
+  const since=last?new Date(new Date(last).getTime()-3e5).toISOString():'1970-01-01T00:00:00Z';
+  let off=0,max=last,ch=false;
+  for(;;){
+    const res=await rest('fiches?select=col,id,data,maj,supprime,updated_at&updated_at=gt.'+encodeURIComponent(since)+'&order=updated_at.asc,col.asc,id.asc&limit=500&offset='+off);
+    const rows=await res.json();
+    for(const r of rows){if(applyRemote(r))ch=true;if(!max||r.updated_at>max)max=r.updated_at}
+    if(rows.length<500)break;off+=rows.length;
+  }
+  if(ch)saveLocal();
+  syncSave();if(max)LS.set('sync-depuis',max);
+  return ch;
+}
+async function syncNow(){
+  if(!syncOn()||!SY.sess||SY.busy)return;
+  if(navigator.onLine===false){render();return}
+  SY.busy=true;clearTimeout(SY.h);
+  try{
+    if(LS.get('sync-init','')!==SY.sess.user_id){
+      /* premier lancement : on garde une copie locale, puis on envoie tout le carnet (fusion, rien n'est écrasé par plus ancien) */
+      LS.set('carnet-avant-synchro',{le:isoNow(),donnees:S});
+      for(const c of COLS)for(const x of S[c])if(!SY.q[c+'|'+x.id])SY.q[c+'|'+x.id]={col:c,id:x.id,data:clean(x),maj:x.maj||'',supprime:false};
+      for(const k in SY.tomb)if(!SY.q[k]){const[c,id]=k.split('|');SY.q[k]={col:c,id,data:SY.tomb[k].data||{},maj:SY.tomb[k].maj||'',supprime:true}}
+      if(S.config&&Object.keys(S.config).length&&!SY.q['config|main'])SY.q['config|main']={col:'config',id:'main',data:{...S.config},maj:S.config.maj||'',supprime:false};
+      syncSave();await push();LS.set('sync-depuis','');await pull();LS.set('sync-init',SY.sess.user_id);
+    }else{await push();await pull()}
+    SY.err='';SY.okAt=isoNow();LS.set('sync-ok',SY.okAt);
+  }catch(e){
+    SY.err=e.auth?'Session expirée : reconnectez-vous dans l\'onglet Registre.':(e.net||navigator.onLine===false)?'':'Synchronisation impossible pour le moment ('+e.message+').';
+  }
+  SY.busy=false;render();
+}
+function syncStatus(){
+  if(!SY.sess)return '';
+  const n=Object.keys(SY.q).length;
+  if(SY.err)return SY.err;
+  if(navigator.onLine===false)return 'Hors ligne : '+(n?n+' modification'+(n>1?'s':'')+' en attente, envoi':'synchronisation')+' au retour du réseau.';
+  if(SY.busy)return 'Synchronisation en cours…';
+  if(n)return n+' modification'+(n>1?'s':'')+' en attente d\'envoi.';
+  return SY.okAt?'Synchronisé à '+new Date(SY.okAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.':'Synchronisation prête.';
+}
+function vSync(){
+  if(!SUPA.url||mode!=='local')return '';
+  let h='<div class="box"><h2 style="margin-top:14px">Synchronisation entre appareils</h2>';
+  if(SY.sess){
+    h+=`<p style="font-size:14px;margin:0 0 8px">Connecté avec <b style="overflow-wrap:anywhere">${esc(SY.sess.email)}</b>. Le carnet se met à jour tout seul sur vos appareils connectés avec cette adresse, et fonctionne aussi hors ligne.</p>
+    <p class="note" role="status" style="margin:8px 0">${esc(syncStatus())}</p>
+    <div class="row"><button class="pri" data-act="syncnow" ${SY.busy?'disabled':''}>Synchroniser maintenant</button><button class="ghost" data-act="synclogout">Se déconnecter</button></div>
+    <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Rien n'est jamais effacé : une fiche modifiée garde sa version la plus récente, et les anciennes versions sont conservées en ligne.</p>`;
+  }else{
+    h+=`<p style="font-size:14px;color:var(--mute);margin:0 0 8px">Connectez-vous avec la même adresse e-mail et le même mot de passe sur l'iPhone et sur le Mac : le carnet sera le même partout. Vos données actuelles sont envoyées et fusionnées, rien n'est supprimé.</p>
+    <label class="f" for="sync-mail">Adresse e-mail du carnet</label><input id="sync-mail" type="email" inputmode="email" autocomplete="username" value="${esc(SY.f.mail??LS.get('sync-email',''))}" placeholder="prenom@exemple.fr">
+    <label class="f" for="sync-mdp">Mot de passe du carnet</label><input id="sync-mdp" type="password" autocomplete="current-password" value="${esc(SY.f.mdp||'')}">
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="synclogin">Se connecter</button></div>
+    ${SY.err?`<p class="note warn">${esc(SY.err)}</p>`:''}`;
+  }
+  return h+'</div>';
+}
+async function syncAct(act,b){
+  if(act==='syncnow'){await syncNow();return}
+  if(act==='synclogout'){if(!await ask('Se déconnecter ? Les données restent sur cet appareil, mais il ne sera plus synchronisé.'))return;SY.sess=null;LS.set('sync-session',null);render();return}
+  if(act==='synclogin'){
+    const m=($('#sync-mail').value||'').trim(),pw=$('#sync-mdp').value||'';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Indiquez une adresse e-mail valide.');
+    if(!pw)return toast('Indiquez le mot de passe du carnet.');
+    b.disabled=true;LS.set('sync-email',m);
+    try{setSess(await gotrue('token?grant_type=password',{email:m,password:pw}));SY.f={};toast('Connecté. Synchronisation en cours…');render();await syncNow();return}
+    catch(e){SY.err=e.net?'Pas de connexion internet : réessayez quand le réseau revient.':e.status===429?'Trop d\'essais : attendez quelques minutes.':e.status===400?'Adresse ou mot de passe incorrect.':'Connexion impossible : '+e.message}
+    render();return}
+}
+/* retour d'un lien magique (ouvert dans le même navigateur) : #access_token=…&refresh_token=… */
+(function(){
+  const h=location.hash.slice(1);if(!/(^|&)(access_token|error)=/.test(h))return;
+  const p=new URLSearchParams(h);
+  if(p.get('access_token')&&p.get('refresh_token'))setSess({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:p.get('expires_at')});
+  else if(p.get('error'))setTimeout(()=>toast('Lien expiré : connectez-vous avec votre mot de passe dans l\'onglet Registre.'),500);
+  history.replaceState(null,'',location.pathname+location.search+'#registre');
+})();
+addEventListener('online',()=>syncNow());
+document.addEventListener('input',e=>{if(e.target.id==='sync-mail')SY.f.mail=e.target.value;else if(e.target.id==='sync-mdp')SY.f.mdp=e.target.value});
+addEventListener('offline',()=>render());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+setInterval(()=>{if(document.visibilityState==='visible')syncNow()},30000);
 
 /* ---------- alertes calculées ---------- */
 function alerts(all){
@@ -242,7 +409,8 @@ const cad=(k,id)=>`<div class="row" style="margin-top:8px;align-items:center"><l
 const seg=(k,val,path)=>`<div class="seg" role="group">${OPT[k].map(([v,l])=>`<button type="button" data-act="seg" data-k="${path||k}" data-v="${esc(v)}" aria-pressed="${String(val)===String(v)}">${esc(l)}</button>`).join('')}</div>`;
 function banner(){
   let h='';
-  if(mode==='local')h+='<p class="note warn">Les données sont enregistrées sur cet appareil. Faites régulièrement une sauvegarde JSON (onglet Registre) dans iCloud Drive.</p>';
+  if(mode==='local'&&syncOn()&&SY.sess){const st=syncStatus();h+='<p class="note'+(SY.err?' warn':'')+'" role="status">'+esc(st)+'</p>'}
+  else if(mode==='local')h+='<p class="note warn">Les données sont enregistrées sur cet appareil. '+(syncOn()?'Pour les retrouver sur vos autres appareils, activez la synchronisation dans l\'onglet <a href="#registre">Registre</a>.':'Faites régulièrement une sauvegarde JSON (onglet Registre) dans iCloud Drive.')+'</p>';
   if(slow&&mode==='attente')h+='<p class="note warn">Les données partagées ne sont pas encore joignables. Vérifiez la connexion, le carnet se mettra à jour tout seul.</p>';
   if(readOnly)h+='<p class="note warn">Lecture seule : demandez au propriétaire un accès Contributeur pour saisir des visites.</p>';
   return h;
@@ -335,6 +503,7 @@ function vRegistre(){
   <div class="row" style="margin-top:10px"><button class="pri" data-act="xlsx">Télécharger le fichier Excel</button></div>
   ${exported?`<div class="ok" style="margin-top:12px"><b>${esc(exported)} téléchargé.</b> Joignez-le à votre mail${LS.get('mailto','')?` pour <span style="overflow-wrap:anywhere">${esc(LS.get('mailto',''))}</span>`:''}.<div class="row" style="margin-top:8px"><a class="btn sm" href="${esc(mailHref())}">Ouvrir un mail pré-rempli</a></div></div>`:''}
   <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Sur iPhone, l'enregistrement ouvre le menu de partage : choisissez Mail pour l'envoyer directement. Ailleurs, le fichier arrive dans vos téléchargements.</p></div>
+  ${vSync()}
   <div class="box"><h2 style="margin-top:14px">Sauvegarde des données (JSON)</h2>
   <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Un fichier qui contient tout le carnet : ruchers, ruches, visites, actions et réglages. Rangez-le dans iCloud Drive pour garder une copie ou passer les données d'un appareil à l'autre.</p>
   <div class="row"><button class="pri" data-act="json">Enregistrer une sauvegarde</button><label class="btn" for="imp" style="display:inline-flex;align-items:center" ${readOnly?'aria-disabled="true"':''}>Importer une sauvegarde</label><input id="imp" type="file" accept=".json,application/json" hidden ${readOnly?'disabled':''}></div>
@@ -414,6 +583,7 @@ document.addEventListener('click',async e=>{
   const go=e.target.closest('[data-go]');if(go){location.hash=go.dataset.go;return}
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;
+  if(act.startsWith('sync')){syncAct(act,b);return}
   if(act==='close'){if(e.target!==b&&b.classList.contains('modal'))return;sel=null;render();return}
   if(act==='seg'){const k=b.dataset.k,val=b.dataset.v;if(k==='e-statut'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));b.parentNode.dataset.val=val;return}const cur=String(F[k]);F[k]=cur===val?'':(k==='force'?+val:val);render();return}
   if(act==='pick'){F.ruche=id;done=null;if(location.hash!=='#visite')location.hash='visite';else render();return}
@@ -460,7 +630,7 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 $('#nom').value=LS.get('nom','');
 
 /* ---------- démarrage : base partagée ou mode local ---------- */
-function startLocal(){mode='local';const L=LS.get('carnet',null);if(L)for(const k of [...COLS,'config'])if(L[k])S[k]=L[k];render()}
+function startLocal(){mode='local';const L=LS.get('carnet',null);if(L)for(const k of [...COLS,'config'])if(L[k])S[k]=L[k];render();syncNow()}
 const timer=setTimeout(()=>{slow=true;render()},10000);
 render();
 const use=window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null);
