@@ -222,7 +222,7 @@ async function importJson(f){
    marquée « supprime » qui garde son contenu, et chaque version remplacée
    est copiée dans la table fiches_historique. */
 const SUPA={url:'',key:''};
-const SY={busy:false,err:'',etape:LS.get('sync-etape',''),q:LS.get('sync-file',{}),tomb:LS.get('sync-supprimes',{}),sess:LS.get('sync-session',null),okAt:LS.get('sync-ok',''),h:0};
+const SY={busy:false,err:'',f:{},q:LS.get('sync-file',{}),tomb:LS.get('sync-supprimes',{}),sess:LS.get('sync-session',null),okAt:LS.get('sync-ok',''),h:0};
 const syncOn=()=>!!(SUPA.url&&SUPA.key&&mode==='local');
 const syncSave=()=>{LS.set('sync-file',SY.q);LS.set('sync-supprimes',SY.tomb)};
 const isoNow=()=>new Date().toISOString();
@@ -347,45 +347,37 @@ function vSync(){
     <p class="note" role="status" style="margin:8px 0">${esc(syncStatus())}</p>
     <div class="row"><button class="pri" data-act="syncnow" ${SY.busy?'disabled':''}>Synchroniser maintenant</button><button class="ghost" data-act="synclogout">Se déconnecter</button></div>
     <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Rien n'est jamais effacé : une fiche modifiée garde sa version la plus récente, et les anciennes versions sont conservées en ligne.</p>`;
-  }else if(SY.etape){
-    h+=`<p style="font-size:14px;margin:0 0 8px">Un e-mail a été envoyé à <b style="overflow-wrap:anywhere">${esc(SY.etape)}</b>. Recopiez ici le code à 6 chiffres qu'il contient.</p>
-    <label class="f" for="sync-code">Code reçu par e-mail</label><input id="sync-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="max-width:180px">
-    <div class="row" style="margin-top:10px"><button class="pri" data-act="synccode">Valider le code</button><button class="ghost" data-act="syncretour">Changer d'adresse</button></div>
-    ${SY.err?`<p class="note warn">${esc(SY.err)}</p>`:''}`;
   }else{
-    h+=`<p style="font-size:14px;color:var(--mute);margin:0 0 8px">Connectez-vous avec la même adresse e-mail sur l'iPhone et sur le Mac : le carnet sera le même partout. Vos données actuelles sont envoyées et fusionnées, rien n'est supprimé.</p>
-    <label class="f" for="sync-mail">Votre adresse e-mail</label><input id="sync-mail" type="email" inputmode="email" autocomplete="email" value="${esc(LS.get('sync-email',''))}" placeholder="prenom@exemple.fr">
-    <div class="row" style="margin-top:10px"><button class="pri" data-act="syncmail">Recevoir un code de connexion</button></div>
+    h+=`<p style="font-size:14px;color:var(--mute);margin:0 0 8px">Connectez-vous avec la même adresse e-mail et le même mot de passe sur l'iPhone et sur le Mac : le carnet sera le même partout. Vos données actuelles sont envoyées et fusionnées, rien n'est supprimé.</p>
+    <label class="f" for="sync-mail">Adresse e-mail du carnet</label><input id="sync-mail" type="email" inputmode="email" autocomplete="username" value="${esc(SY.f.mail??LS.get('sync-email',''))}" placeholder="prenom@exemple.fr">
+    <label class="f" for="sync-mdp">Mot de passe du carnet</label><input id="sync-mdp" type="password" autocomplete="current-password" value="${esc(SY.f.mdp||'')}">
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="synclogin">Se connecter</button></div>
     ${SY.err?`<p class="note warn">${esc(SY.err)}</p>`:''}`;
   }
   return h+'</div>';
 }
 async function syncAct(act,b){
   if(act==='syncnow'){await syncNow();return}
-  if(act==='syncretour'){SY.etape='';LS.set('sync-etape','');SY.err='';render();return}
   if(act==='synclogout'){if(!await ask('Se déconnecter ? Les données restent sur cet appareil, mais il ne sera plus synchronisé.'))return;SY.sess=null;LS.set('sync-session',null);render();return}
-  if(act==='syncmail'){
-    const m=($('#sync-mail').value||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Indiquez une adresse e-mail valide.');
+  if(act==='synclogin'){
+    const m=($('#sync-mail').value||'').trim(),pw=$('#sync-mdp').value||'';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return toast('Indiquez une adresse e-mail valide.');
+    if(!pw)return toast('Indiquez le mot de passe du carnet.');
     b.disabled=true;LS.set('sync-email',m);
-    try{await gotrue('otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:m,create_user:true});SY.etape=m;LS.set('sync-etape',m);SY.err=''}
-    catch(e){SY.err=e.net?'Pas de connexion internet : réessayez quand le réseau revient.':e.status===429?'Trop de demandes : attendez une minute avant de redemander un code.':'Envoi impossible : '+e.message}
-    render();return}
-  if(act==='synccode'){
-    const c=($('#sync-code').value||'').replace(/\s/g,'');if(!/^\d{6,10}$/.test(c))return toast('Le code contient des chiffres uniquement.');
-    b.disabled=true;
-    try{setSess(await gotrue('verify',{type:'email',email:SY.etape,token:c}));SY.etape='';LS.set('sync-etape','');toast('Connecté. Synchronisation en cours…');render();await syncNow();return}
-    catch(e){SY.err=e.net?'Pas de connexion internet : réessayez quand le réseau revient.':'Code refusé ou expiré. Vérifiez-le, ou demandez-en un nouveau.'}
+    try{setSess(await gotrue('token?grant_type=password',{email:m,password:pw}));SY.f={};toast('Connecté. Synchronisation en cours…');render();await syncNow();return}
+    catch(e){SY.err=e.net?'Pas de connexion internet : réessayez quand le réseau revient.':e.status===429?'Trop d\'essais : attendez quelques minutes.':e.status===400?'Adresse ou mot de passe incorrect.':'Connexion impossible : '+e.message}
     render();return}
 }
 /* retour d'un lien magique (ouvert dans le même navigateur) : #access_token=…&refresh_token=… */
 (function(){
   const h=location.hash.slice(1);if(!/(^|&)(access_token|error)=/.test(h))return;
   const p=new URLSearchParams(h);
-  if(p.get('access_token')&&p.get('refresh_token')){setSess({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:p.get('expires_at')});SY.etape='';LS.set('sync-etape','')}
-  else if(p.get('error'))setTimeout(()=>toast('Lien de connexion expiré : demandez un code dans l\'onglet Registre.'),500);
+  if(p.get('access_token')&&p.get('refresh_token'))setSess({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:p.get('expires_at')});
+  else if(p.get('error'))setTimeout(()=>toast('Lien expiré : connectez-vous avec votre mot de passe dans l\'onglet Registre.'),500);
   history.replaceState(null,'',location.pathname+location.search+'#registre');
 })();
 addEventListener('online',()=>syncNow());
+document.addEventListener('input',e=>{if(e.target.id==='sync-mail')SY.f.mail=e.target.value;else if(e.target.id==='sync-mdp')SY.f.mdp=e.target.value});
 addEventListener('offline',()=>render());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 setInterval(()=>{if(document.visibilityState==='visible')syncNow()},30000);

@@ -11,7 +11,7 @@ Version installable du carnet de ruches, hébergée sur GitHub Pages.
 
 Renseigner `SUPA.url` et `SUPA.key` dans `index.html` (URL du projet et clé **publishable** ou `anon`, jamais la clé secrète ni `service_role`). Tant qu'ils sont vides, le carnet reste 100 % local, comme avant.
 
-- Connexion par code reçu par e-mail (le modèle d'e-mail Supabase doit contenir `{{ .Token }}`), car sur iPhone un lien magique s'ouvre dans Safari et pas dans l'app installée.
+- Connexion par e-mail et mot de passe : sur iPhone, un lien magique s'ouvre dans Safari et pas dans l'app installée, et les modèles d'e-mail Supabase ne sont modifiables qu'avec un SMTP personnalisé. Le compte est créé dans Supabase (Authentication > Users > Add user, « Auto Confirm User »), puis les inscriptions sont désactivées.
 - Hors ligne, les modifications sont mises en file d'attente puis envoyées au retour du réseau.
 - Au premier lancement, tout le carnet local est envoyé et fusionné ; une copie est gardée dans `localStorage` (`carnet-avant-synchro`).
 - Fusion : pour chaque fiche, la version la plus récente (`maj`) gagne, côté app comme côté base (déclencheur SQL).
