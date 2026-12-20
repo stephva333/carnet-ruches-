@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnet de ruches</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f2b01e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ruches">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="claude:search" content="Carnet de suivi de rucher : une fiche de visite par ruche, des alertes et rappels calculés, un registre des traitements et des exports Excel et JSON. On choisit une ruche, on note force, reine, couvain, réserves et actions à faire. Bandeau couleur miel, gros boutons lisibles sur le terrain. Aussi appelé registre d'élevage apicole ou cahier de ruches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Rubik:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil de terrain, direct, lisible au soleil avec des gants.
+   IDEA: le carnet de rucher, une fiche par ruche, mais qui se souvient et relance.
+   PICTURE: la liste d'alertes et les cadres de ruches numérotés sont l'image.
+   COLOUR+TYPE: miel #f2b01e en bandeau, brun propolis pour l'encre, rouge pour le retard; Rubik + Atkinson Hyperlegible.
+   LAYOUT: une colonne au téléphone, gros boutons 44px+, onglets collants. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15100a);--ink:light-dark(#2b1a0b,#f6ead2);--mute:light-dark(#76624c,#b9a68a);--line:light-dark(#eadfc9,#3a2d1d);--card:light-dark(#fffaf0,#211910);--honey:#f2b01e;--hd:light-dark(#9a6200,#f2b01e);--red:light-dark(#c4321b,#ff7f62);--ok:light-dark(#3d7a2a,#93d47e);--sel:light-dark(#2b1a0b,#f2b01e);--selink:light-dark(#fff,#15100a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,5vw,36px);font-weight:800}h2{font-size:22px;font-weight:600;margin:28px 0 10px}h3{font-size:17px;font-weight:600}
+header{background:var(--honey);color:#2b1a0b;padding:18px max(4vw,16px) 14px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header .who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+header select,header input{background:#fff8e6;color:#2b1a0b;border-color:#b98307}
+.brand{display:flex;gap:12px;align-items:center}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:0 max(4vw,8px)}
+nav a{flex:none;padding:14px 14px 12px;color:var(--mute);text-decoration:none;font-weight:700;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--honey)}
+.badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px;text-align:center;margin-left:4px}
+main{max-width:980px;margin:0 auto;padding:16px max(4vw,16px) 80px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--mute);margin:10px 0}
+.note.warn{border-color:var(--red);color:var(--ink)}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button.hon{background:var(--honey);border-color:var(--honey);color:#2b1a0b}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}button.ghost{border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--honey);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:80px}label.f{display:block;font-weight:700;margin:16px 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1 1 160px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{border-color:var(--line);font-weight:400}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel);font-weight:700}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.sum div{border-radius:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line)}
+.sum b{display:block;font:800 clamp(28px,6vw,40px)/1 Rubik,sans-serif}.sum span{font-size:14px;color:var(--mute)}
+.sum .r b{color:var(--red)}.sum .s b{color:var(--hd)}
+.al{display:grid;grid-template-columns:6px minmax(0,1fr);gap:0 14px;padding:12px 0;border-top:1px solid var(--line)}
+.al i{border-radius:3px;background:var(--line)}.al.retard i{background:var(--red)}.al.semaine i{background:var(--honey)}
+.al .t{font-weight:700}.al .m{font-size:14px;color:var(--mute)}.al .row{margin-top:8px}
+.due{white-space:nowrap;font-weight:700}.retard .due{color:var(--red)}
+.hives{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hive{text-align:left;display:block;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-weight:400}
+.hive .n{font:800 26px/1 Rubik,sans-serif}.hive .m{font-size:13px;color:var(--mute)}
+.hive.late{border-color:var(--red)}.hive.off{opacity:.55}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 4px;overflow:hidden}.bar span{display:block;height:100%;background:var(--honey)}
+.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-width:52px;font:800 18px Rubik,sans-serif;border-color:var(--line)}
+.pick button[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.box{border:1px solid var(--line);border-radius:12px;padding:4px 14px 14px;margin:14px 0}
+.ok{background:var(--card);border:2px solid var(--ok);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.tl{list-style:none;padding:0;margin:0}.tl li{padding:10px 0;border-top:1px solid var(--line)}.tl .d{font-weight:700}.tl .m{font-size:14px;color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);z-index:20;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:4vh 10px}
+.modal>div{background:var(--bg);border-radius:14px;max-width:640px;width:100%;padding:18px 18px 24px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw}
+#toast.on{opacity:1}
+.ask{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:40;display:flex;justify-content:center;align-items:center;padding:10px}
+.ask>div{background:var(--bg);border-radius:14px;max-width:420px;width:100%;padding:20px}.ask p{margin:0 0 16px;font-weight:700;font-size:17px}.ask .row{justify-content:flex-end}
+details{margin-top:28px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.src li{margin:6px 0;font-size:14px}a{color:var(--hd)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.sum b{font-size:28px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<header>
+  <div class="brand"><svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 38 12v20L20 42 2 32V12z" fill="#2b1a0b"/><path d="M20 11 29 16v10l-9 5-9-5V16z" fill="#f2b01e"/></svg><h1>Carnet de ruches</h1></div>
+  <div class="who"><label for="nom">Intervenant</label><input id="nom" style="width:150px" placeholder="Votre prénom" autocomplete="given-name"><select id="filtre" style="width:auto" aria-label="Rucher affiché"></select></div>
+</header>
+<nav id="nav">
+  <a href="#alertes">Alertes</a><a href="#visite">Nouvelle visite</a><a href="#ruches">Ruches</a><a href="#registre">Registre</a>
+</nav>
+<main id="app"><p class="note">Chargement du carnet…</p></main>
+<div id="modal"></div><div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>ymd(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const fr=s=>s?pd(s).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:pd(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'}):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const COLS=['ruchers','ruches','visites','actions'];
+const S={ruchers:[],ruches:[],visites:[],actions:[],config:{}};
+let db=null,mode='attente',readOnly=false,slow=false,sel=null,done=null,confirmKey=null;
+const OPT={
+  force:[[1,'1 très faible'],[2,'2 faible'],[3,'3 moyenne'],[4,'4 forte'],[5,'5 très forte']],
+  reine:[['vue','Reine vue'],['oeufs','Œufs vus'],['non','Ni reine ni œufs']],
+  couvain:[['absent','Absent'],['peu','Peu'],['normal','Normal'],['abondant','Abondant'],['irregulier','En mosaïque']],
+  reserves:[['faible','Faibles'],['moyen','Moyennes'],['bon','Bonnes']],
+  cellules:[['non','Non'],['oui','Oui']],
+  humeur:[['calme','Calme'],['nerveuse','Nerveuse'],['agressive','Agressive']],
+  nourri:[['','Aucun'],['sirop','Sirop'],['candi','Candi']],
+  statut:[['active','Active'],['morte','Morte'],['reunie','Réunie'],['vendue','Vendue']]
+};
+const lab=(k,v)=>(OPT[k].find(o=>String(o[0])===String(v))||[,''])[1];
+const QUICK=['Poser une hausse','Retirer une hausse','Nourrir','Contrôler la ponte','Changer la reine','Réunir','Comptage varroa','Récolter'];
+const blankF=()=>({ruche:'',date:today(),force:0,reine:'',couvain:'',couvainCadres:'',reserves:'',reservesCadres:'',cellules:'',cellulesNote:'',humeur:'',hausses:0,miel:'',varroa:'',nourri:'',notes:'',trt:{produit:'',dose:'',debut:today(),duree:''},actions:[]});
+let F=blankF();
+let exported='',XL=null;
+const loadXL=()=>XL||(XL=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>window.XLSX?ok(window.XLSX):ko();s.onerror=()=>{XL=null;ko()};document.head.appendChild(s)}));
+function mailHref(){const a=LS.get('mailto','');const A=alerts(true);const n=k=>A.filter(x=>x.niv===k).length;
+  const body=`Bonjour,\n\nVeuillez trouver ci-joint le récapitulatif du carnet de ruches au ${pd(today()).toLocaleDateString('fr-FR')}.\n\nRuches actives : ${S.ruches.filter(r=>!r.statut||r.statut==='active').length}\nAlertes en retard : ${n('retard')}\nÀ traiter sous 7 jours : ${n('semaine')}\n\n${nom()}`;
+  return 'mailto:'+encodeURIComponent(a).replace(/%40/g,'@').replace(/%2C/g,',')+'?subject='+encodeURIComponent('Carnet de ruches : récapitulatif du '+pd(today()).toLocaleDateString('fr-FR'))+'&body='+encodeURIComponent(body)}
+const xd=s=>{if(!s)return '';const[y,m,d]=String(s).slice(0,10).split('-').map(Number);if(!y)return s;return{t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5,z:'dd/mm/yyyy'}};
+function sheet(X,head,rows){const ws=X.utils.aoa_to_sheet([head,...rows]);ws['!cols']=head.map((h,i)=>({wch:Math.min(60,Math.max(String(h).length,...rows.map(r=>{const c=r[i];return c&&c.z?10:String(c??'').length}))+2)}));if(rows.length)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:head.length-1}})};return ws}
+function buildWb(X){
+  const t=today(),wb=X.utils.book_new(),rn=id=>{const r=ruche(id);return[rucher(r?.rucher)?.nom||'',r?.numero||'?']},A=alerts(true),act=S.ruches.filter(r=>!r.statut||r.statut==='active');
+  const niv={retard:'En retard',semaine:'Sous 7 jours',avenir:'À venir'};
+  X.utils.book_append_sheet(wb,sheet(X,['Récapitulatif','Valeur'],[['Date de l\'export',xd(t)],['Exporté par',nom()],['Ruchers',S.ruchers.length],['Ruches actives',act.length],['Alertes en retard',A.filter(a=>a.niv==='retard').length],['À traiter sous 7 jours',A.filter(a=>a.niv==='semaine').length],['Actions ouvertes',S.actions.filter(a=>a.statut!=='fait').length],['Visites enregistrées',S.visites.length]]),'Synthèse');
+  X.utils.book_append_sheet(wb,sheet(X,['Rucher','Lieu','Ruche','Modèle','Reine','Statut','Dernière visite','Par','Jours depuis','Force /5','Reine / œufs','Réserves','Hausses','Actions ouvertes','Notes'],
+    S.ruches.slice().sort((a,b)=>(rucher(a.rucher)?.nom||'').localeCompare(rucher(b.rucher)?.nom||'')||byNum(a,b)).map(r=>{const v=visitsOf(r.id)[0],rc=rucher(r.rucher);return[rc?.nom||'',rc?.lieu||'',r.numero,r.type||'',r.reine||'',lab('statut',r.statut||'active'),v?xd(v.date):'',v?.auteur||'',v?diff(t,v.date):'',v?.force||'',v?lab('reine',v.reine):'',v?lab('reserves',v.reserves):'',v?v.hausses:'',S.actions.filter(a=>a.ruche===r.id&&a.statut!=='fait').length,r.notes||'']})),'Ruches');
+  X.utils.book_append_sheet(wb,sheet(X,['Niveau','Échéance','Rucher','Ruche','Alerte ou rappel','Détail'],A.map(a=>[niv[a.niv],xd(a.due),...(a.ruche?rn(a.ruche):['',''] ),a.titre,a.detail])),'Alertes et rappels');
+  X.utils.book_append_sheet(wb,sheet(X,['Statut','Échéance','Rucher','Ruche','Action','Notée par','Notée le','Faite le','Faite par'],S.actions.slice().sort((a,b)=>(a.statut==='fait')-(b.statut==='fait')||String(a.echeance).localeCompare(String(b.echeance))).map(a=>[a.statut==='fait'?'Fait':diff(a.echeance,t)<0?'En retard':'À faire',xd(a.echeance),...rn(a.ruche),a.titre,a.auteur||'',xd(a.cree),xd(a.faitLe),a.faitPar||''])),'Actions');
+  X.utils.book_append_sheet(wb,sheet(X,['Date','Rucher','Ruche','Par','Force /5','Reine','Couvain','Cadres de couvain','Réserves','Cadres de réserves','Cellules royales','Commentaire cellules','Comportement','Hausses','Miel estimé (kg)','Nourrissement','Varroa','Traitement','Qté par ruche','Observations'],S.visites.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(v=>[xd(v.date),...rn(v.ruche),v.auteur||'',v.force||'',lab('reine',v.reine),lab('couvain',v.couvain),v.couvainCadres||'',lab('reserves',v.reserves),v.reservesCadres||'',lab('cellules',v.cellules),v.cellulesNote||'',lab('humeur',v.humeur),v.hausses||0,v.miel||'',lab('nourri',v.nourri),v.varroa||'',v.trt?.produit||'',v.trt?.dose||'',v.notes||''])),'Visites');
+  X.utils.book_append_sheet(wb,sheet(X,['Début','Rucher','Ruche','Médicament / substance','Qté par ruche','Durée (j)','Fin prévue','Saisi par'],S.visites.filter(v=>v.trt).sort((a,b)=>b.trt.debut.localeCompare(a.trt.debut)).map(v=>[xd(v.trt.debut),...rn(v.ruche),v.trt.produit,v.trt.dose||'',v.trt.duree||'',v.trt.duree?xd(addD(v.trt.debut,v.trt.duree)):'',v.auteur||''])),'Traitements');
+  return wb;
+}
+async function exportXlsx(b){
+  b.disabled=true;b.textContent='Préparation…';
+  try{const X=await loadXL();const wb=buildWb(X);const name='carnet-ruches-'+today()+'.xlsx';
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){const buf=X.write(wb,{bookType:'xlsx',type:'array'});await dl.save({filename:name,data:buf})}else X.writeFile(wb,name);
+    exported=name;render();
+  }catch(e){const c=e&&e.code;toast(c==='declined'?'Téléchargement annulé.':c==='host_unavailable'?'Ouvrez le carnet dans un navigateur pour enregistrer le fichier.':'Export impossible pour le moment, réessayez.');b.disabled=false;b.textContent='Télécharger le fichier Excel'}
+}
+
+const nom=()=>($('#nom').value||'').trim();
+const filtre=()=>LS.get('filtre','');
+const ruche=id=>S.ruches.find(r=>r.id===id);
+const rucher=id=>S.ruchers.find(r=>r.id===id);
+const rName=r=>r?'n°'+r.numero:'?';
+const byNum=(a,b)=>String(a.numero).localeCompare(String(b.numero),'fr',{numeric:true});
+const visibleRuches=(all)=>S.ruches.filter(r=>(all||r.statut!=='morte'&&r.statut!=='vendue'&&r.statut!=='reunie')&&(!filtre()||r.rucher===filtre())).sort((a,b)=>(rucher(a.rucher)?.nom||'').localeCompare(rucher(b.rucher)?.nom||'')||byNum(a,b));
+const visitsOf=id=>S.visites.filter(v=>v.ruche===id).sort((a,b)=>b.date.localeCompare(a.date)||String(b.cree).localeCompare(String(a.cree)));
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
+
+function fail(e){if(e&&e.code==='invalid_argument'){readOnly=true;toast('Vous pouvez consulter mais pas modifier ce carnet.')}else if(e&&e.code==='quota_exceeded'){toast('Le carnet est plein : supprimez d\'anciennes données.')}else toast('Enregistrement impossible pour le moment, réessayez.');render()}
+function saveLocal(){LS.set('carnet',S)}
+async function put(col,id,obj){obj={...obj,maj:new Date().toISOString()};if(db){try{await db.collection(col).doc(id).set(obj)}catch(e){fail(e);throw e}}else{const a=S[col],i=a.findIndex(x=>x.id===id),o={...obj,id};i<0?a.push(o):a[i]=o;saveLocal();render()}}
+function ask(msg){return new Promise(res=>{const w=document.createElement('div');w.className='ask';w.innerHTML='<div role="alertdialog" aria-modal="true" aria-labelledby="ask-t"><p id="ask-t"></p><div class="row"><button type="button" class="ghost" data-a="0">Non</button><button type="button" data-a="1">Oui</button></div></div>';w.querySelector('p').textContent=msg;const prev=document.activeElement;const end=v=>{document.removeEventListener('keydown',kd,true);w.remove();prev?.focus?.();res(v)};const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end(false)}};document.addEventListener('keydown',kd,true);w.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('[data-a]');if(x)end(x.dataset.a==='1');else if(e.target===w)end(false)});document.body.appendChild(w);w.querySelector('[data-a="0"]').focus()})}
+async function del(col,id){if(db){try{await db.collection(col).doc(id).delete()}catch(e){fail(e);throw e}}else{S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}}
+async function putCfg(patch){const c={...S.config,...patch};if(db){try{await db.doc('config/main').set(c)}catch(e){fail(e)}}else{S.config=c;saveLocal();render()}}
+const clean=o=>{const c={...o};delete c.id;return c};
+
+/* ---------- sauvegarde JSON : export et import sans perte ---------- */
+const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.keys(v).sort().reduce((a,k)=>(a[k]=canon(v[k]),a),{}):v;
+const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
+async function exportJson(b){
+  const name='carnet-ruches-sauvegarde-'+today()+'.json';
+  const data={app:'carnet-ruches',format:1,exporteLe:new Date().toISOString(),par:nom(),donnees:{config:S.config||{}}};
+  for(const c of COLS)data.donnees[c]=S[c];
+  const txt=JSON.stringify(data,null,1);
+  b.disabled=true;
+  try{
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl)await dl.save({filename:name,data:new TextEncoder().encode(txt).buffer});
+    else{const file=new File([txt],name,{type:'application/json'});
+      if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:name});
+      else{const a=document.createElement('a'),u=URL.createObjectURL(file);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}}
+    LS.set('lastJson',today());toast('Sauvegarde enregistrée : '+name);
+  }catch(e){const c=e&&e.code;toast(c==='declined'||(e&&e.name==='AbortError')?'Sauvegarde annulée.':c==='host_unavailable'?'Ouvrez le carnet dans un navigateur pour enregistrer le fichier.':'Sauvegarde impossible pour le moment, réessayez.')}
+  b.disabled=false;render();
+}
+function mergePlan(src){
+  const plan=[];
+  for(const c of COLS){const arr=Array.isArray(src[c])?src[c]:[];for(const x of arr){
+    if(!x||typeof x!=='object'||x.id==null)continue;const id=String(x.id);if(!id||id.includes('/'))continue;
+    const o=clean(x),cur=S[c].find(y=>y.id===id);
+    if(!cur){plan.push([c,id,o,'add']);continue}
+    const loc=clean(cur);if(same(loc,o))continue;
+    const newer=o.maj?(!loc.maj||o.maj>loc.maj):(!loc.maj&&c==='actions'&&o.statut==='fait'&&loc.statut!=='fait');
+    if(newer)plan.push([c,id,o,'upd']);
+  }}
+  return plan;
+}
+function mergeCfg(ic){
+  if(!ic||typeof ic!=='object')return null;
+  const c=JSON.parse(JSON.stringify(S.config||{}));let ch=false;
+  if(ic.snooze&&typeof ic.snooze==='object'){c.snooze=c.snooze||{};for(const k in ic.snooze)if(!c.snooze[k]||String(ic.snooze[k])>String(c.snooze[k])){c.snooze[k]=ic.snooze[k];ch=true}}
+  if((+ic.declaration||0)>(+c.declaration||0)){c.declaration=+ic.declaration;ch=true}
+  if(c.intervalle==null&&ic.intervalle!=null){c.intervalle=ic.intervalle;ch=true}
+  return ch?c:null;
+}
+async function importJson(f){
+  let d;try{d=JSON.parse(await f.text())}catch(e){toast('Ce fichier n\'est pas une sauvegarde lisible.');return}
+  const src=d&&d.donnees?d.donnees:d;
+  if(!src||typeof src!=='object'||!COLS.some(c=>Array.isArray(src[c]))){toast('Ce fichier n\'est pas une sauvegarde du carnet.');return}
+  const plan=mergePlan(src),cfg=mergeCfg(src.config);
+  const add=plan.filter(p=>p[3]==='add').length,upd=plan.length-add;
+  if(!plan.length&&!cfg){toast('Rien de nouveau : le carnet contient déjà tout ce fichier.');return}
+  if(!await ask('Importer « '+f.name+' » ? Fiches ajoutées : '+add+'. Fiches remplacées par leur version plus récente : '+upd+'. Rien ne sera supprimé.'))return;
+  LS.set('carnet-avant-import',{le:new Date().toISOString(),donnees:S});
+  if(db){let n=0;try{for(const[c,id,o]of plan){await db.collection(c).doc(id).set(o);if(++n%25===0)toast('Import en cours… '+n+' / '+plan.length)}if(cfg)await db.doc('config/main').set(cfg)}catch(e){fail(e);return}}
+  else{for(const[c,id,o]of plan){const a=S[c],i=a.findIndex(x=>x.id===id),v={...o,id};i<0?a.push(v):a[i]=v}if(cfg)S.config=cfg;saveLocal();render()}
+  toast('Import terminé : '+add+' ajoutée'+(add>1?'s':'')+', '+upd+' mise'+(upd>1?'s':'')+' à jour.');
+}
+
+/* ---------- alertes calculées ---------- */
+function alerts(all){
+  const t=today(),out=[],cfg=S.config,snz=cfg.snooze||{},iv=+cfg.intervalle||21,fr_=all?'':filtre();
+  const push=a=>{if(snz[a.key]&&t<snz[a.key])return;a.detail=String(a.detail).replace(/\.\.$/,'.');const d=diff(a.due,t);a.niv=d<0?'retard':d<=7?'semaine':'avenir';if(d<=45||a.niv!=='avenir')out.push(a)};
+  for(const a of S.actions){if(a.statut==='fait')continue;const r=ruche(a.ruche);if(fr_&&r&&r.rucher!==fr_)continue;push({key:'a:'+a.id,kind:'action',id:a.id,ruche:a.ruche,due:a.echeance||t,titre:a.titre,detail:'Action notée'+(a.auteur?' par '+a.auteur:'')+(a.cree?' le '+fr(a.cree.slice(0,10)):'')})}
+  const y=new Date().getFullYear(),saison=t>=y+'-08-15';
+  for(const r of all?S.ruches.filter(r=>!r.statut||r.statut==='active'):visibleRuches()){
+    const vs=visitsOf(r.id),v=vs[0];
+    if(!v){push({key:'nv:'+r.id,kind:'auto',ruche:r.id,due:t,titre:'Aucune visite enregistrée',detail:'Faire une première fiche pour cette ruche.'});continue}
+    const age=diff(t,v.date);
+    if(age>iv)push({key:'iv:'+r.id+':'+v.date,kind:'auto',ruche:r.id,due:addD(v.date,iv),titre:'Pas de visite depuis '+age+' jours',detail:'Intervalle choisi : '+iv+' jours (réglable dans Registre).'});
+    if(v.force&&v.force<=2)push({key:'fa:'+v.id,kind:'auto',ruche:r.id,due:addD(v.date,7),titre:'Colonie faible à revoir',detail:'Force '+v.force+'/5 le '+fr(v.date)+'.'});
+    if(v.reine==='non')push({key:'or:'+v.id,kind:'auto',ruche:r.id,due:addD(v.date,7),titre:'Ni reine ni œufs vus : vérifier l\'orphelinage',detail:'Visite du '+fr(v.date)+'.'});
+    if(v.cellules==='oui')push({key:'ce:'+v.id,kind:'auto',ruche:r.id,due:addD(v.date,7),titre:'Cellules royales : risque d\'essaimage',detail:'Vues le '+fr(v.date)+'.'});
+    if(v.reserves==='faible')push({key:'re:'+v.id,kind:'auto',ruche:r.id,due:addD(v.date,7),titre:'Réserves faibles : nourrissement à envisager',detail:'Visite du '+fr(v.date)+'.'});
+    if(saison&&!vs.some(x=>x.trt&&x.trt.debut>=y+'-07-01'))push({key:'va:'+r.id+':'+y,kind:'auto',ruche:r.id,due:y+'-09-15',titre:'Aucun traitement varroa enregistré depuis juillet',detail:'Le traitement principal se fait après la dernière miellée (GDS France).'});
+  }
+  if(t>=y+'-09-01'&&cfg.declaration!==y&&S.ruches.length)push({key:'decl:'+y,kind:'decl',due:y+'-12-31',titre:'Déclaration annuelle des ruches '+y,detail:'Obligatoire entre le 1er septembre et le 31 décembre, dès la première colonie.'});
+  const rank={retard:0,semaine:1,avenir:2};
+  return out.sort((a,b)=>rank[a.niv]-rank[b.niv]||a.due.localeCompare(b.due));
+}
+
+/* ---------- vues ---------- */
+const cad=(k,id)=>`<div class="row" style="margin-top:8px;align-items:center"><label for="${id}" style="font-size:14px">Nombre de cadres</label><select id="${id}" data-k="${k}" style="width:110px"><option value="">–</option>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}"${String(F[k])===String(n)?' selected':''}>${n}</option>`).join('')}</select></div>`;
+const seg=(k,val,path)=>`<div class="seg" role="group">${OPT[k].map(([v,l])=>`<button type="button" data-act="seg" data-k="${path||k}" data-v="${esc(v)}" aria-pressed="${String(val)===String(v)}">${esc(l)}</button>`).join('')}</div>`;
+function banner(){
+  let h='';
+  if(mode==='local')h+='<p class="note warn">Les données sont enregistrées sur cet appareil. Faites régulièrement une sauvegarde JSON (onglet Registre) dans iCloud Drive.</p>';
+  if(slow&&mode==='attente')h+='<p class="note warn">Les données partagées ne sont pas encore joignables. Vérifiez la connexion, le carnet se mettra à jour tout seul.</p>';
+  if(readOnly)h+='<p class="note warn">Lecture seule : demandez au propriétaire un accès Contributeur pour saisir des visites.</p>';
+  return h;
+}
+function empty(){return `<h2>Bienvenue dans votre carnet</h2><p>Commencez par créer un rucher et ses ruches, puis remplissez une fiche à chaque visite. Les actions notées et les alertes apparaîtront ici.</p><div class="row"><button class="pri" data-go="ruches">Créer mon premier rucher</button><button data-act="demo">Voir avec des données d'exemple</button></div>`}
+
+function vAlertes(){
+  if(!S.ruches.length)return empty();
+  const A=alerts(),n=k=>A.filter(a=>a.niv===k).length;
+  const demo=S.ruchers.some(r=>r.demo);
+  return `${demo?'<p class="note">Données d\'exemple affichées. <button class="sm ghost" data-act="undemo">Retirer l\'exemple</button></p>':''}
+  <div class="sum"><div class="r"><b>${n('retard')}</b><span>en retard</span></div><div class="s"><b>${n('semaine')}</b><span>sous 7 jours</span></div><div><b>${n('avenir')}</b><span>à venir</span></div></div>
+  ${A.length?A.map(a=>{const r=ruche(a.ruche),rc=r&&rucher(r.rucher);const d=diff(a.due,today());
+    const when=d<0?`en retard de ${-d} j`:d===0?'aujourd\'hui':`dans ${d} j`;
+    return `<div class="al ${a.niv}"><i></i><div><div class="t">${r?`<span>${esc(rName(r))}</span> · `:''}${esc(a.titre)}</div>
+    <div class="m">${rc?esc(rc.nom)+' · ':''}<span class="due">${fr(a.due)}, ${when}</span><br>${esc(a.detail)}</div>
+    <div class="row">${a.kind==='action'?`<button class="sm pri" data-act="fait" data-id="${esc(a.id)}">Fait</button><button class="sm" data-act="report" data-id="${esc(a.id)}">Reporter de 7 j</button>`:a.kind==='decl'?`<a class="btn sm" href="https://www.service-public.gouv.fr/entreprendre/vosdroits/R15642" target="_blank" rel="noopener">Déclarer en ligne</a><button class="sm pri" data-act="declfait">C'est fait</button>`:`<button class="sm pri" data-act="visiter" data-id="${esc(a.ruche)}">Faire la visite</button><button class="sm" data-act="snooze" data-k="${esc(a.key)}">Masquer 7 j</button>`}
+    ${r?`<button class="sm ghost" data-act="open" data-id="${esc(r.id)}">Fiche ruche</button>`:''}</div></div></div>`}).join(''):'<p class="note">Rien à traiter. Toutes les ruches sont à jour.</p>'}`;
+}
+
+function vVisite(){
+  if(!S.ruches.length)return empty();
+  const rs=visibleRuches();let g='',last='';
+  for(const r of rs){const rc=rucher(r.rucher);if(rc?.id!==last){g+=`${last!==''?'</div>':''}<h3 style="margin:12px 0 6px">${esc(rc?.nom||'Sans rucher')}</h3><div class="pick">`;last=rc?.id||'-'}g+=`<button type="button" data-act="pick" data-id="${esc(r.id)}" aria-pressed="${F.ruche===r.id}">${esc(r.numero)}</button>`}
+  if(rs.length)g+='</div>';
+  const prev=F.ruche&&visitsOf(F.ruche)[0];
+  let ok='';
+  if(done){const nx=done.next&&ruche(done.next);ok=`<div class="ok"><b>Visite de la ruche ${esc(done.num)} enregistrée.</b><div class="row" style="margin-top:8px">${nx?`<button class="hon" data-act="pick" data-id="${esc(nx.id)}">Ruche suivante : ${esc(rName(nx))}</button>`:''}<button data-go="alertes">Voir les alertes</button></div></div>`}
+  return `${ok}<h2 style="margin-top:8px">Fiche de visite</h2>
+  <label class="f">Ruche</label>${g||'<p class="note">Aucune ruche active dans ce rucher.</p>'}
+  ${prev?`<p class="note">Dernière visite le ${fr(prev.date)}${prev.auteur?' par '+esc(prev.auteur):''} : force ${prev.force||'?'}/5${prev.notes?', « '+esc(prev.notes)+' »':''}.</p>`:''}
+  <label class="f" for="f-date">Date</label><input id="f-date" type="date" data-k="date" value="${esc(F.date)}" style="max-width:220px">
+  <label class="f">Force de la colonie</label>${seg('force',F.force)}
+  <label class="f">Reine</label>${seg('reine',F.reine)}
+  <label class="f">Couvain</label>${seg('couvain',F.couvain)}${cad('couvainCadres','f-cc')}
+  <label class="f">Réserves</label>${seg('reserves',F.reserves)}${cad('reservesCadres','f-rc')}
+  <label class="f">Cellules royales</label>${seg('cellules',F.cellules)}
+  <label for="f-cn" style="font-size:14px;display:block;margin-top:8px">Commentaire (facultatif)</label><textarea id="f-cn" data-k="cellulesNote" rows="2" placeholder="Nombre, emplacement, état des cellules…">${esc(F.cellulesNote)}</textarea>
+  <label class="f">Comportement</label>${seg('humeur',F.humeur)}
+  <label class="f">Hausses en place</label><div class="row"><button type="button" data-act="haus" data-v="-1" aria-label="Une hausse de moins">−</button><b style="font:800 24px Rubik;min-width:36px;text-align:center">${F.hausses}</b><button type="button" data-act="haus" data-v="1" aria-label="Une hausse de plus">+</button></div><div class="row" style="margin-top:8px;align-items:center"><label for="f-mi" style="font-size:14px">Miel estimé</label><select id="f-mi" data-k="miel" style="width:130px"><option value="">–</option>${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}"${String(F.miel)===String(n)?' selected':''}>${n} kg</option>`).join('')}</select></div>
+  <label class="f">Nourrissement apporté</label>${seg('nourri',F.nourri)}
+  <div class="box"><label class="f">Varroa</label><div class="row"><div class="grow"><label for="f-va" style="font-size:14px">Comptage (chute/jour ou %, facultatif)</label><input id="f-va" data-k="varroa" value="${esc(F.varroa)}" inputmode="decimal"></div></div>
+  <label class="f" for="f-tp" style="font-size:15px">Traitement posé aujourd'hui (pour le registre)</label>
+  <div class="row"><div class="grow"><input id="f-tp" data-k="trt.produit" value="${esc(F.trt.produit)}" placeholder="Médicament ou substance active" list="meds"></div>
+  <div class="grow"><input data-k="trt.dose" value="${esc(F.trt.dose)}" placeholder="Quantité par ruche" aria-label="Quantité par ruche"></div></div>
+  <div class="row" style="margin-top:8px"><div class="grow"><label style="font-size:14px">Début<input type="date" data-k="trt.debut" value="${esc(F.trt.debut)}"></label></div><div class="grow"><label style="font-size:14px">Durée (jours) : rappel de retrait<input type="number" min="0" data-k="trt.duree" value="${esc(F.trt.duree)}" inputmode="numeric"></label></div></div>
+  <datalist id="meds"><option value="Apivar (amitraze)"><option value="Apitraz (amitraze)"><option value="Bayvarol (fluméthrine)"><option value="Apistan (tau-fluvalinate)"><option value="Api-Bioxal (acide oxalique)"><option value="Oxybee (acide oxalique)"><option value="VarroMed (ac. formique + oxalique)"><option value="MAQS / Formic Pro (acide formique)"><option value="Apilife Var (thymol)"><option value="Apiguard (thymol)"><option value="Thymovar (thymol)"></datalist>
+  <p style="font-size:13px;color:var(--mute);margin:8px 0 0">Liste indicative : suivez la notice et l'ordonnance du produit utilisé.</p></div>
+  <label class="f" for="f-no">Observations</label><textarea id="f-no" data-k="notes" placeholder="Ce que le prochain intervenant doit savoir">${esc(F.notes)}</textarea>
+  <div class="box"><label class="f">Actions à faire</label>
+  <div class="row">${QUICK.map(q=>`<button type="button" class="sm ghost" data-act="qa" data-v="${esc(q)}">+ ${esc(q)}</button>`).join('')}</div>
+  ${F.actions.map((a,i)=>`<div class="row" style="margin-top:10px"><div class="grow" style="flex-basis:220px"><input data-k="actions.${i}.t" value="${esc(a.t)}" placeholder="Action" aria-label="Action ${i+1}"></div><input type="date" data-k="actions.${i}.due" value="${esc(a.due)}" style="width:170px" aria-label="Échéance"><button type="button" class="sm ghost" data-act="adue" data-i="${i}" data-v="7">+7 j</button><button type="button" class="sm ghost" data-act="adue" data-i="${i}" data-v="30">+1 mois</button><button type="button" class="sm ghost" data-act="arm" data-i="${i}" aria-label="Retirer">✕</button></div>`).join('')}
+  <button type="button" class="sm" style="margin-top:10px" data-act="qa" data-v="">+ Autre action</button></div>
+  <div class="row" style="margin-top:20px"><button class="pri" data-act="save" ${readOnly?'disabled':''} style="flex:1 1 200px">Enregistrer la visite</button><button class="ghost" data-act="reset">Effacer</button></div>`;
+}
+
+function hiveTile(r){
+  const v=visitsOf(r.id)[0],age=v?diff(today(),v.date):null,iv=+S.config.intervalle||21;
+  const open=S.actions.filter(a=>a.ruche===r.id&&a.statut!=='fait').length;
+  const off=['morte','vendue','reunie'].includes(r.statut);
+  return `<button class="hive ${!off&&(age===null||age>iv)?'late':''} ${off?'off':''}" data-act="open" data-id="${esc(r.id)}"><span class="n">${esc(r.numero)}</span>${off?` <span class="m">${esc(lab('statut',r.statut))}</span>`:''}
+  <div class="bar"><span style="width:${v&&v.force?v.force*20:0}%"></span></div>
+  <div class="m">${v?'Vue il y a '+age+' j':'Jamais visitée'}${open?' · '+open+' action'+(open>1?'s':''):''}</div></button>`;
+}
+function vRuches(){
+  const list=S.ruchers.filter(r=>!filtre()||r.id===filtre()).sort((a,b)=>a.nom.localeCompare(b.nom));
+  const all=visibleRuches(true);
+  return `${list.map(rc=>{const rs=all.filter(r=>r.rucher===rc.id);const act=rs.filter(r=>r.statut==='active'||!r.statut).length;
+    return `<h2>${esc(rc.nom)} <span style="font-size:15px;color:var(--mute);font-weight:400">${act} ruche${act>1?'s':''} active${act>1?'s':''}${rc.lieu?' · '+esc(rc.lieu):''}</span></h2><div class="hives">${rs.map(hiveTile).join('')||'<p class="note">Pas encore de ruche.</p>'}</div>
+    <div class="row" style="margin-top:8px"><button class="sm ghost" data-act="delrucher" data-id="${esc(rc.id)}">Supprimer ce rucher</button></div>`}).join('')}
+  <div class="box"><h2 style="margin-top:14px">Ajouter un rucher</h2><div class="row"><div class="grow"><input id="n-rc" placeholder="Nom (ex. Rucher du verger)"></div><div class="grow"><input id="n-lieu" placeholder="Lieu ou commune"></div><button class="pri" data-act="addrucher" ${readOnly?'disabled':''}>Ajouter</button></div></div>
+  ${S.ruchers.length?`<div class="box"><h2 style="margin-top:14px">Ajouter des ruches</h2><p style="font-size:14px;color:var(--mute);margin:0 0 8px">Plusieurs numéros d'un coup : « 1-12 » ou « 3, 7, 15 ».</p><div class="row"><select id="n-rr" class="grow">${S.ruchers.map(r=>`<option value="${esc(r.id)}" ${r.id===filtre()?'selected':''}>${esc(r.nom)}</option>`).join('')}</select><div class="grow"><input id="n-num" placeholder="Numéros"></div><button class="pri" data-act="addruches" ${readOnly?'disabled':''}>Ajouter</button></div></div>`:''}`;
+}
+
+function vRegistre(){
+  const y=+(LS.get('regY',new Date().getFullYear()));
+  const yrs=[...new Set([new Date().getFullYear(),...S.visites.filter(v=>v.trt).map(v=>+v.trt.debut.slice(0,4))])].sort((a,b)=>b-a);
+  const rows=S.visites.filter(v=>v.trt&&v.trt.debut.startsWith(String(y))).map(v=>{const r=ruche(v.ruche),rc=r&&rucher(r.rucher);return{d:v.trt.debut,rc:rc?.nom||'',n:r?.numero||'?',p:v.trt.produit,q:v.trt.dose||'',du:v.trt.duree||'',a:v.auteur||''}}).filter(x=>!filtre()||S.ruchers.find(r=>r.id===filtre())?.nom===x.rc).sort((a,b)=>a.d.localeCompare(b.d)||a.rc.localeCompare(b.rc));
+  const cfg=S.config,cy=new Date().getFullYear();
+  return `<h2 style="margin-top:8px">Traitements ${y}</h2>
+  <div class="row"><select id="regY" style="width:auto" aria-label="Année">${yrs.map(x=>`<option ${x===y?'selected':''}>${x}</option>`).join('')}</select><button class="sm" data-act="copycsv">Copier en tableau (CSV)</button></div>
+  <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Début</th><th>Rucher</th><th>Ruche</th><th>Médicament / substance</th><th>Qté par ruche</th><th>Durée</th><th>Saisi par</th></tr></thead><tbody>
+  ${rows.map(x=>`<tr><td style="white-space:nowrap">${fr(x.d)}</td><td>${esc(x.rc)}</td><td>${esc(x.n)}</td><td>${esc(x.p)}</td><td>${esc(x.q)}</td><td>${x.du?esc(x.du)+' j':''}</td><td>${esc(x.a)}</td></tr>`).join('')||'<tr><td colspan="7">Aucun traitement saisi pour cette année.</td></tr>'}</tbody></table></div>
+  <p class="note">Le registre d'élevage apicole doit indiquer pour chaque traitement le médicament ou sa substance active, les ruchers traités, la quantité par ruche et la date de début ou la période, et être conservé au moins 5 ans. Gardez aussi ordonnances et factures de médicaments.</p>
+  <h2>Emplacements et nombre de ruches</h2>
+  <table><thead><tr><th>Rucher</th><th>Lieu</th><th style="text-align:right">Ruches actives</th></tr></thead><tbody>${S.ruchers.map(rc=>`<tr><td>${esc(rc.nom)}</td><td>${esc(rc.lieu||'')}</td><td style="text-align:right">${S.ruches.filter(r=>r.rucher===rc.id&&(!r.statut||r.statut==='active')).length}</td></tr>`).join('')}</tbody></table>
+  <div class="box"><h2 style="margin-top:14px">Récapitulatif Excel à envoyer</h2>
+  <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Un classeur avec tous les ruchers : ruches, alertes et rappels, actions, visites et traitements.</p>
+  <label class="f" for="mailto" style="margin-top:4px">Adresse du destinataire (facultatif)</label><input id="mailto" type="email" inputmode="email" value="${esc(LS.get('mailto',''))}" placeholder="prenom@exemple.fr" autocomplete="email">
+  <div class="row" style="margin-top:10px"><button class="pri" data-act="xlsx">Télécharger le fichier Excel</button></div>
+  ${exported?`<div class="ok" style="margin-top:12px"><b>${esc(exported)} téléchargé.</b> Joignez-le à votre mail${LS.get('mailto','')?` pour <span style="overflow-wrap:anywhere">${esc(LS.get('mailto',''))}</span>`:''}.<div class="row" style="margin-top:8px"><a class="btn sm" href="${esc(mailHref())}">Ouvrir un mail pré-rempli</a></div></div>`:''}
+  <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Sur iPhone, l'enregistrement ouvre le menu de partage : choisissez Mail pour l'envoyer directement. Ailleurs, le fichier arrive dans vos téléchargements.</p></div>
+  <div class="box"><h2 style="margin-top:14px">Sauvegarde des données (JSON)</h2>
+  <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Un fichier qui contient tout le carnet : ruchers, ruches, visites, actions et réglages. Rangez-le dans iCloud Drive pour garder une copie ou passer les données d'un appareil à l'autre.</p>
+  <div class="row"><button class="pri" data-act="json">Enregistrer une sauvegarde</button><label class="btn" for="imp" style="display:inline-flex;align-items:center" ${readOnly?'aria-disabled="true"':''}>Importer une sauvegarde</label><input id="imp" type="file" accept=".json,application/json" hidden ${readOnly?'disabled':''}></div>
+  <p style="font-size:13px;color:var(--mute);margin:10px 0 0">L'import ajoute ce qui manque et ne supprime jamais rien. Une fiche présente des deux côtés garde sa version la plus récente.${LS.get('lastJson','')?' Dernière sauvegarde depuis cet appareil : '+esc(fr(LS.get('lastJson','')))+'.':''}</p>
+  <p style="font-size:13px;color:var(--mute);margin:6px 0 0">Sur iPhone, choisissez « Enregistrer dans Fichiers » puis iCloud Drive. Sur Mac, le fichier arrive dans Téléchargements : glissez-le dans iCloud Drive.</p></div>
+  <h2>Réglages</h2>
+  <label class="f" for="iv">Rappel si une ruche n'est pas visitée depuis (jours)</label><input id="iv" type="number" min="3" max="120" value="${esc(cfg.intervalle||21)}" style="max-width:140px">
+  <label class="f" style="display:flex;gap:10px;align-items:center"><input id="decl" type="checkbox" style="width:24px;min-height:24px" ${cfg.declaration===cy?'checked':''}> Déclaration annuelle ${cy} faite</label>
+  <details><summary>Sources utilisées pour les règles et rappels</summary><ul class="src">
+  <li>Registre d'élevage (contenu, conservation 5 ans) et déclaration annuelle du 1er septembre au 31 décembre dès la 1re colonie : <a href="https://agriculture.gouv.fr/telecharger/129917" target="_blank" rel="noopener">livret « Mieux savoir », ministère de l'Agriculture</a>.</li>
+  <li>Démarche de déclaration en ligne : <a href="https://www.service-public.gouv.fr/entreprendre/vosdroits/R15642" target="_blank" rel="noopener">service-public.gouv.fr</a>.</li>
+  <li>Calendrier varroa (traitement principal après la dernière miellée, au moins deux interventions par an, comptages) : <a href="https://www.gdsfrance.org/wp-content/uploads/fiche_technique_N-20.pdf" target="_blank" rel="noopener">fiche technique n°20, GDS France</a>.</li>
+  <li>Comptages au printemps, au trou de miellée, avant et 15 jours après traitement : <a href="https://draaf.bretagne.agriculture.gouv.fr/IMG/pdf/plaquette-varroa-rotation-2025-1.pdf" target="_blank" rel="noopener">DRAAF Bretagne, plan varroa 2025</a>.</li>
+  <li>Intervalle de visite, seuils de force et alertes de faiblesse : choix du prototype, à ajuster selon vos pratiques.</li></ul></details>`;
+}
+
+function vModal(){
+  const r=sel&&ruche(sel);if(!r)return '';
+  const rc=rucher(r.rucher);
+  const ev=[...visitsOf(r.id).map(v=>({d:v.date,h:`<span class="d">${fr(v.date)} · visite</span>${v.auteur?' par '+esc(v.auteur):''}<div class="m">${[v.force?'Force '+v.force+'/5':'',lab('reine',v.reine),v.couvain||v.couvainCadres?'Couvain'+(v.couvain?' '+lab('couvain',v.couvain).toLowerCase():'')+(v.couvainCadres?' ('+v.couvainCadres+' cadre'+(v.couvainCadres>1?'s':'')+')':''):'',v.reserves||v.reservesCadres?'Réserves'+(v.reserves?' '+lab('reserves',v.reserves).toLowerCase():'')+(v.reservesCadres?' ('+v.reservesCadres+' cadre'+(v.reservesCadres>1?'s':'')+')':''):'',v.cellules==='oui'||v.cellulesNote?'Cellules royales'+(v.cellulesNote?' : '+v.cellulesNote:''):'',v.humeur&&v.humeur!=='calme'?lab('humeur',v.humeur):'',v.hausses?v.hausses+' hausse'+(v.hausses>1?'s':''):'',v.miel?'Miel estimé '+v.miel+' kg':'',v.varroa?'Varroa '+v.varroa:'',v.nourri?'Nourri : '+v.nourri:'',v.trt?'Traitement : '+v.trt.produit+(v.trt.dose?' ('+v.trt.dose+')':''):''].filter(Boolean).map(esc).join(' · ')}${v.notes?'<br>« '+esc(v.notes)+' »':''}</div><button class="sm ghost" style="margin-top:6px" data-act="delvisite" data-id="${esc(v.id)}">Supprimer</button>`})),
+    ...S.actions.filter(a=>a.ruche===r.id).map(a=>({d:a.statut==='fait'?(a.faitLe||a.echeance):a.echeance,h:`<span class="d">${a.statut==='fait'?'✓ Fait le '+fr(a.faitLe)+(a.faitPar?' par '+esc(a.faitPar):''):'À faire avant le '+fr(a.echeance)}</span><div class="m">${esc(a.titre)}</div>${a.statut!=='fait'?`<button class="sm" style="margin-top:6px" data-act="fait" data-id="${esc(a.id)}">Fait</button>`:''}`}))].sort((a,b)=>b.d.localeCompare(a.d));
+  return `<div class="modal" data-act="close"><div role="dialog" aria-modal="true" aria-label="Ruche ${esc(r.numero)}">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Ruche ${esc(r.numero)} <span style="font-size:15px;color:var(--mute);font-weight:400">${esc(rc?.nom||'')}</span></h2><button class="sm ghost" data-act="close" aria-label="Fermer">Fermer</button></div>
+  <div class="row" style="margin-top:12px"><button class="pri" data-act="visiter" data-id="${esc(r.id)}">Nouvelle visite</button></div>
+  <div class="row" style="margin-top:6px"><div class="grow"><label class="f" for="e-num">Numéro</label><input id="e-num" value="${esc(r.numero)}"></div><div class="grow"><label class="f" for="e-type">Modèle</label><input id="e-type" value="${esc(r.type||'')}" placeholder="Dadant 10, ruchette…"></div><div class="grow"><label class="f" for="e-reine">Reine (année, origine)</label><input id="e-reine" value="${esc(r.reine||'')}"></div></div>
+  <label class="f">Statut</label>${seg('statut',r.statut||'active','e-statut')}
+  <label class="f" for="e-notes">Notes permanentes</label><textarea id="e-notes">${esc(r.notes||'')}</textarea>
+  <div class="row" style="margin-top:10px"><button data-act="saveruche" ${readOnly?'disabled':''}>Enregistrer la fiche</button><button class="ghost" data-act="delruche">Supprimer la ruche</button></div>
+  <h2>Historique</h2><ul class="tl">${ev.map(e=>`<li>${e.h}</li>`).join('')||'<li>Aucun historique.</li>'}</ul></div></div>`;
+}
+
+function render(){
+  const v=['alertes','visite','ruches','registre'].includes(location.hash.slice(1))?location.hash.slice(1):'alertes';
+  const A=S.ruches.length?alerts().filter(a=>a.niv!=='avenir').length:0;
+  document.querySelectorAll('nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(a.getAttribute('href')==='#alertes')a.innerHTML='Alertes'+(A?`<span class="badge">${A}</span>`:'')});
+  const fs=$('#filtre'),cur=filtre();fs.innerHTML='<option value="">Tous les ruchers</option>'+S.ruchers.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(r=>`<option value="${esc(r.id)}" ${r.id===cur?'selected':''}>${esc(r.nom)}</option>`).join('');
+  const ae=document.activeElement,inApp=ae&&$('#app').contains(ae),keep=inApp&&ae.id?'#'+ae.id:inApp&&ae.dataset.k?'[data-k="'+ae.dataset.k+'"]':null;let pos=null;try{pos=keep?[ae.selectionStart,ae.selectionEnd]:null}catch(e){}
+  if(mode==='attente'&&!slow&&!S.ruches.length&&!S.ruchers.length){$('#app').innerHTML='<p class="note">Chargement du carnet…</p>'}
+  else $('#app').innerHTML=banner()+({alertes:vAlertes,visite:vVisite,ruches:vRuches,registre:vRegistre}[v])();
+  $('#modal').innerHTML=vModal();
+  if(v==='registre')loadXL().catch(()=>{});
+  const ke=keep&&$('#app').querySelector(keep);if(ke){ke.focus();try{if(pos&&pos[0]!=null)ke.setSelectionRange(pos[0],pos[1])}catch(e){}}
+}
+
+/* ---------- actions ---------- */
+function setPath(o,p,val){const k=p.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]];x[k[k.length-1]]=val}
+async function saveVisit(){
+  if(!F.ruche){toast('Choisissez d\'abord une ruche.');render();return}
+  const r=ruche(F.ruche),id=uid(),now=new Date().toISOString();
+  const v={ruche:F.ruche,date:F.date||today(),auteur:nom(),force:+F.force||0,reine:F.reine,couvain:F.couvain,reserves:F.reserves,cellules:F.cellules,humeur:F.humeur,couvainCadres:+F.couvainCadres||0,reservesCadres:+F.reservesCadres||0,cellulesNote:String(F.cellulesNote||'').trim(),hausses:F.hausses,miel:+F.miel||0,varroa:String(F.varroa).trim(),nourri:F.nourri,notes:F.notes.trim(),cree:now};
+  if(F.trt.produit.trim())v.trt={produit:F.trt.produit.trim(),dose:F.trt.dose.trim(),debut:F.trt.debut||v.date,duree:+F.trt.duree||0};
+  if(r&&r.demo)v.demo=true;
+  try{
+    await put('visites',id,v);
+    for(const a of F.actions)if(a.t.trim())await put('actions',uid(),{ruche:F.ruche,titre:a.t.trim(),echeance:a.due||addD(v.date,7),statut:'ouvert',auteur:nom(),visite:id,cree:now});
+    if(v.trt&&v.trt.duree>0)await put('actions',uid(),{ruche:F.ruche,titre:'Retirer le traitement '+v.trt.produit,echeance:addD(v.trt.debut,v.trt.duree),statut:'ouvert',auteur:nom(),visite:id,cree:now});
+  }catch(e){return}
+  const sib=S.ruches.filter(x=>x.rucher===r.rucher&&(!x.statut||x.statut==='active')).sort(byNum),i=sib.findIndex(x=>x.id===r.id);
+  done={num:r.numero,next:sib[i+1]?.id};
+  const d=F.date;F=blankF();F.date=d;render();scrollTo(0,0);
+}
+async function seedDemo(){
+  const t=today(),rc=uid(),R=[];
+  await put('ruchers',rc,{nom:'Rucher exemple, Les Acacias',lieu:'Commune exemple',demo:true});
+  for(let n=1;n<=6;n++){const id=uid();R.push(id);await put('ruches',id,{rucher:rc,numero:String(n),type:n===6?'Ruchette':'Dadant 10',statut:'active',demo:true})}
+  const V=[[0,-12,4,'vue','abondant','bon','non',2,'Belle colonie, deux hausses pleines aux 3/4.'],[1,-12,2,'non','peu','faible','non',0,'Peu de couvain, reine pas vue.'],[2,-30,3,'oeufs','normal','moyen','oui',1,'Deux cellules royales sur le cadre 7.'],[3,-5,5,'vue','abondant','bon','non',3,''],[4,-40,3,'oeufs','normal','moyen','non',1,'']];
+  for(const[i,o,f,re,co,rs,ce,h,no]of V)await put('visites',uid(),{ruche:R[i],date:addD(t,o),auteur:'Exemple',force:f,reine:re,couvain:co,reserves:rs,cellules:ce,humeur:'calme',hausses:h,varroa:'',nourri:'',notes:no,cree:new Date().toISOString(),demo:true,...(i===3?{trt:{produit:'Apivar (amitraze)',dose:'2 lanières',debut:addD(t,-5),duree:70}}:{})});
+  for(const i of [0,1,2,4])await put('visites',uid(),{ruche:R[i],date:addD(t,-110),auteur:'Exemple',force:4,reine:'oeufs',couvain:'normal',reserves:'moyen',cellules:'non',humeur:'calme',hausses:0,varroa:'',nourri:'',notes:'Après récolte.',cree:new Date().toISOString(),demo:true,trt:{produit:'Apivar (amitraze)',dose:'2 lanières',debut:addD(t,-110),duree:70}});
+  await put('actions',uid(),{ruche:R[0],titre:'Poser une troisième hausse',echeance:addD(t,-3),statut:'ouvert',auteur:'Exemple',cree:new Date().toISOString(),demo:true});
+  await put('actions',uid(),{ruche:R[1],titre:'Apporter un cadre de couvain ouvert (test orphelinage)',echeance:addD(t,2),statut:'ouvert',auteur:'Exemple',cree:new Date().toISOString(),demo:true});
+  await put('actions',uid(),{ruche:R[3],titre:'Retirer le traitement Apivar (amitraze)',echeance:addD(t,65),statut:'ouvert',auteur:'Exemple',cree:new Date().toISOString(),demo:true});
+  toast('Exemple chargé.');
+}
+async function removeDemo(){for(const c of COLS)for(const x of S[c].filter(x=>x.demo))await del(c,x.id).catch(()=>{});toast('Exemple retiré.')}
+
+document.addEventListener('click',async e=>{
+  const go=e.target.closest('[data-go]');if(go){location.hash=go.dataset.go;return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id;
+  if(act==='close'){if(e.target!==b&&b.classList.contains('modal'))return;sel=null;render();return}
+  if(act==='seg'){const k=b.dataset.k,val=b.dataset.v;if(k==='e-statut'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));b.parentNode.dataset.val=val;return}const cur=String(F[k]);F[k]=cur===val?'':(k==='force'?+val:val);render();return}
+  if(act==='pick'){F.ruche=id;done=null;if(location.hash!=='#visite')location.hash='visite';else render();return}
+  if(act==='visiter'){F=blankF();F.ruche=id;done=null;sel=null;location.hash='visite';render();return}
+  if(act==='open'){sel=id;render();return}
+  if(act==='haus'){F.hausses=Math.max(0,F.hausses+ +b.dataset.v);render();return}
+  if(act==='qa'){F.actions.push({t:b.dataset.v,due:addD(F.date||today(),7)});render();if(!b.dataset.v){const ins=document.querySelectorAll('[data-k^="actions."][data-k$=".t"]');ins[ins.length-1]?.focus()}return}
+  if(act==='adue'){const a=F.actions[+b.dataset.i];a.due=addD(F.date||today(),+b.dataset.v);render();return}
+  if(act==='arm'){if(!await ask('Retirer cette action de la visite ?'))return;F.actions.splice(+b.dataset.i,1);render();return}
+  if(act==='reset'){F=blankF();done=null;render();return}
+  if(act==='save'){b.disabled=true;await saveVisit();return}
+  if(act==='demo'){b.disabled=true;await seedDemo().catch(()=>{});location.hash='alertes';return}
+  if(act==='undemo'){if(!await ask('Retirer toutes les données d\'exemple ?'))return;b.disabled=true;await removeDemo();return}
+  if(act==='fait'){const a=S.actions.find(x=>x.id===id);if(a)await put('actions',id,{...clean(a),statut:'fait',faitLe:today(),faitPar:nom()}).catch(()=>{});toast('Action marquée faite.');return}
+  if(act==='report'){const a=S.actions.find(x=>x.id===id);if(a)await put('actions',id,{...clean(a),echeance:addD(today(),7)}).catch(()=>{});return}
+  if(act==='snooze'){await putCfg({snooze:{...(S.config.snooze||{}),[b.dataset.k]:addD(today(),7)}});return}
+  if(act==='declfait'){await putCfg({declaration:new Date().getFullYear()});toast('Déclaration notée.');return}
+  if(act==='addrucher'){const n=$('#n-rc').value.trim();if(!n)return toast('Donnez un nom au rucher.');const rid=uid();await put('ruchers',rid,{nom:n,lieu:$('#n-lieu').value.trim()}).catch(()=>{});toast('Rucher ajouté. Ajoutez maintenant ses ruches.');return}
+  if(act==='addruches'){const rc=$('#n-rr').value,raw=$('#n-num').value;const nums=[];for(const p of raw.split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d+)-(\d+)$/);if(m){const a=+m[1],z=+m[2];if(z-a>200)return toast('Plage trop grande.');for(let i=a;i<=z;i++)nums.push(String(i))}else nums.push(p)}
+    if(!nums.length)return toast('Indiquez des numéros.');const exist=new Set(S.ruches.filter(r=>r.rucher===rc).map(r=>String(r.numero)));let k=0;
+    for(const n of nums)if(!exist.has(n)){await put('ruches',uid(),{rucher:rc,numero:n,statut:'active'}).catch(()=>{});k++}toast(k+' ruche'+(k>1?'s':'')+' ajoutée'+(k>1?'s':'')+'.');return}
+  if(act==='saveruche'){const r=ruche(sel);if(!r)return;const st=$('#modal .seg').dataset.val||r.statut||'active';await put('ruches',r.id,{...clean(r),numero:$('#e-num').value.trim()||r.numero,type:$('#e-type').value.trim(),reine:$('#e-reine').value.trim(),statut:st,notes:$('#e-notes').value.trim()}).catch(()=>{});toast('Fiche enregistrée.');return}
+  if(act==='delruche'){const rid=sel;if(!await ask('Supprimer cette ruche et tout son historique (visites, actions) ?'))return;sel=null;for(const v of S.visites.filter(v=>v.ruche===rid))await del('visites',v.id).catch(()=>{});for(const a of S.actions.filter(a=>a.ruche===rid))await del('actions',a.id).catch(()=>{});await del('ruches',rid).catch(()=>{});render();return}
+  if(act==='delvisite'){if(!await ask('Supprimer cette visite ?'))return;await del('visites',id).catch(()=>{});return}
+  if(act==='delrucher'){if(!await ask('Supprimer ce rucher, toutes ses ruches et leur historique ?'))return;for(const r of S.ruches.filter(r=>r.rucher===id)){for(const v of S.visites.filter(v=>v.ruche===r.id))await del('visites',v.id).catch(()=>{});for(const a of S.actions.filter(a=>a.ruche===r.id))await del('actions',a.id).catch(()=>{});await del('ruches',r.id).catch(()=>{})}await del('ruchers',id).catch(()=>{});return}
+  if(act==='xlsx'){exportXlsx(b);return}
+  if(act==='json'){exportJson(b);return}
+  if(act==='copycsv'){const rows=[...document.querySelectorAll('#app table.stack tr')].map(tr=>[...tr.cells].map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(';'));try{await navigator.clipboard.writeText(rows.join('\n'));toast('Tableau copié : collez-le dans un tableur.')}catch(err){toast('Copie refusée par le navigateur.')}return}
+});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){setPath(F,k,e.target.value);return}});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='filtre'){LS.set('filtre',t.value);render()}
+  else if(t.id==='nom')LS.set('nom',t.value.trim());
+  else if(t.id==='mailto'){LS.set('mailto',t.value.trim());if(exported)render()}
+  else if(t.id==='imp'){const f=t.files&&t.files[0];if(f)await importJson(f);t.value=''}
+  else if(t.id==='regY'){LS.set('regY',+t.value);render()}
+  else if(t.id==='iv'){const n=Math.min(120,Math.max(3,+t.value||21));await putCfg({intervalle:n})}
+  else if(t.id==='decl')await putCfg({declaration:t.checked?new Date().getFullYear():0});
+  else if(t.dataset.k&&t.type==='date'){setPath(F,t.dataset.k,t.value);render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel){sel=null;render()}});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+$('#nom').value=LS.get('nom','');
+
+/* ---------- démarrage : base partagée ou mode local ---------- */
+function startLocal(){mode='local';const L=LS.get('carnet',null);if(L)for(const k of [...COLS,'config'])if(L[k])S[k]=L[k];render()}
+const timer=setTimeout(()=>{slow=true;render()},10000);
+render();
+const use=window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null);
+use.then(d=>{
+  if(!d){clearTimeout(timer);startLocal();return}
+  db=d;const got=new Set();
+  const ready=snap=>{if(!snap.metadata.fromCache){clearTimeout(timer);slow=false;mode='partage'}};
+  const onErr=err=>{clearTimeout(timer);slow=false;if(mode==='attente')mode='partage';if(err&&err.code==='revoked'){readOnly=true}render()};
+  for(const c of COLS)db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(x=>({...x.data(),id:x.id}));got.add(c);if(got.size===COLS.length+1)ready(snap);render()},onErr);
+  db.doc('config/main').onSnapshot(s=>{S.config=s.exists?s.data():{};got.add('config');if(got.size===COLS.length+1)ready(s);render()},onErr);
+}).catch(()=>{clearTimeout(timer);startLocal()});
+}
+</script>
+<script>
+/* PWA : hors-ligne et stockage persistant */
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body></html>
