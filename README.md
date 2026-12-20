@@ -2,6 +2,18 @@
 
 Version installable du carnet de ruches, hébergée sur GitHub Pages.
 
-- `index.html` : le carnet (les données restent sur chaque appareil, sauvegarde JSON dans l'onglet Registre).
+- `index.html` : le carnet. Les données sont enregistrées sur chaque appareil, avec sauvegarde JSON dans l'onglet Registre.
 - `manifest.webmanifest`, `icons/` : nom et icônes de l'app.
 - `sw.js` : fonctionnement hors-ligne. Changer `VERSION` à chaque mise à jour.
+- `supabase/schema.sql` : table de synchronisation entre appareils (à exécuter une fois dans le SQL Editor de Supabase).
+
+## Synchronisation entre appareils (Supabase)
+
+Renseigner `SUPA.url` et `SUPA.key` dans `index.html` (URL du projet et clé **publishable** ou `anon`, jamais la clé secrète ni `service_role`). Tant qu'ils sont vides, le carnet reste 100 % local, comme avant.
+
+- Connexion par code reçu par e-mail (le modèle d'e-mail Supabase doit contenir `{{ .Token }}`), car sur iPhone un lien magique s'ouvre dans Safari et pas dans l'app installée.
+- Hors ligne, les modifications sont mises en file d'attente puis envoyées au retour du réseau.
+- Au premier lancement, tout le carnet local est envoyé et fusionné ; une copie est gardée dans `localStorage` (`carnet-avant-synchro`).
+- Fusion : pour chaque fiche, la version la plus récente (`maj`) gagne, côté app comme côté base (déclencheur SQL).
+- Rien n'est jamais effacé en ligne : une suppression est une fiche marquée `supprime` qui garde son contenu, chaque version remplacée est copiée dans `fiches_historique`, et l'app n'a pas le droit `delete`.
+- Sécurité au niveau des lignes : chaque compte ne lit et n'écrit que ses propres fiches.
