@@ -221,7 +221,7 @@ async function importJson(f){
    Rien n'est jamais effacé côté serveur : une suppression devient une fiche
    marquée « supprime » qui garde son contenu, et chaque version remplacée
    est copiée dans la table fiches_historique. */
-const SUPA={url:'',key:''};
+const SUPA={url:'https://zbegsxoiibxlwidtwben.supabase.co',key:'sb_publishable_ommH_mr53rhzPUebWp-U2g_0TN6-e89'};
 const SY={busy:false,err:'',f:{},q:LS.get('sync-file',{}),tomb:LS.get('sync-supprimes',{}),sess:LS.get('sync-session',null),okAt:LS.get('sync-ok',''),h:0};
 const syncOn=()=>!!(SUPA.url&&SUPA.key&&mode==='local');
 const syncSave=()=>{LS.set('sync-file',SY.q);LS.set('sync-supprimes',SY.tomb)};
