@@ -116,11 +116,13 @@ const lab=(k,v)=>(OPT[k].find(o=>String(o[0])===String(v))||[,''])[1];
 const QUICK=['Poser une hausse','Retirer une hausse','Nourrir','Contrôler la ponte','Changer la reine','Réunir','Comptage varroa','Récolter'];
 const blankF=()=>({ruche:'',date:today(),force:0,reine:'',couvain:'',couvainCadres:'',reserves:'',reservesCadres:'',cellules:'',cellulesNote:'',humeur:'',hausses:0,miel:'',varroa:'',nourri:'',notes:'',trt:{produit:'',dose:'',debut:today(),duree:''},actions:[]});
 let F=blankF();
-let exported='',XL=null;
+let exported='',mailAuto=false,XL=null;
 const loadXL=()=>XL||(XL=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>window.XLSX?ok(window.XLSX):ko();s.onerror=()=>{XL=null;ko()};document.head.appendChild(s)}));
-function mailHref(){const a=LS.get('mailto','');const A=alerts(true);const n=k=>A.filter(x=>x.niv===k).length;
+function mailTxt(){const A=alerts(true);const n=k=>A.filter(x=>x.niv===k).length;
   const body=`Bonjour,\n\nVeuillez trouver ci-joint le récapitulatif du carnet de ruches au ${pd(today()).toLocaleDateString('fr-FR')}.\n\nRuches actives : ${S.ruches.filter(r=>!r.statut||r.statut==='active').length}\nAlertes en retard : ${n('retard')}\nÀ traiter sous 7 jours : ${n('semaine')}\n\n${nom()}`;
-  return 'mailto:'+encodeURIComponent(a).replace(/%40/g,'@').replace(/%2C/g,',')+'?subject='+encodeURIComponent('Carnet de ruches : récapitulatif du '+pd(today()).toLocaleDateString('fr-FR'))+'&body='+encodeURIComponent(body)}
+  return{subject:'Carnet de ruches : récapitulatif du '+pd(today()).toLocaleDateString('fr-FR'),body}}
+function mailHref(){const a=LS.get('mailto',''),m=mailTxt();
+  return 'mailto:'+encodeURIComponent(a).replace(/%40/g,'@').replace(/%2C/g,',')+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body)}
 const xd=s=>{if(!s)return '';const[y,m,d]=String(s).slice(0,10).split('-').map(Number);if(!y)return s;return{t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5,z:'dd/mm/yyyy'}};
 function sheet(X,head,rows){const ws=X.utils.aoa_to_sheet([head,...rows]);ws['!cols']=head.map((h,i)=>({wch:Math.min(60,Math.max(String(h).length,...rows.map(r=>{const c=r[i];return c&&c.z?10:String(c??'').length}))+2)}));if(rows.length)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:head.length-1}})};return ws}
 function buildWb(X){
@@ -135,13 +137,34 @@ function buildWb(X){
   X.utils.book_append_sheet(wb,sheet(X,['Début','Rucher','Ruche','Médicament / substance','Qté par ruche','Durée (j)','Fin prévue','Saisi par'],S.visites.filter(v=>v.trt).sort((a,b)=>b.trt.debut.localeCompare(a.trt.debut)).map(v=>[xd(v.trt.debut),...rn(v.ruche),v.trt.produit,v.trt.dose||'',v.trt.duree||'',v.trt.duree?xd(addD(v.trt.debut,v.trt.duree)):'',v.auteur||''])),'Traitements');
   return wb;
 }
+const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const xlErr=e=>{const c=e&&e.code;toast(c==='declined'?'Téléchargement annulé.':c==='host_unavailable'?'Ouvrez le carnet dans un navigateur pour enregistrer le fichier.':'Export impossible pour le moment, réessayez.')};
+async function saveXlsx(X,wb,name){
+  const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+  if(dl){const buf=X.write(wb,{bookType:'xlsx',type:'array'});await dl.save({filename:name,data:buf})}else X.writeFile(wb,name);
+}
 async function exportXlsx(b){
-  b.disabled=true;b.textContent='Préparation…';
-  try{const X=await loadXL();const wb=buildWb(X);const name='carnet-ruches-'+today()+'.xlsx';
-    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
-    if(dl){const buf=X.write(wb,{bookType:'xlsx',type:'array'});await dl.save({filename:name,data:buf})}else X.writeFile(wb,name);
-    exported=name;render();
-  }catch(e){const c=e&&e.code;toast(c==='declined'?'Téléchargement annulé.':c==='host_unavailable'?'Ouvrez le carnet dans un navigateur pour enregistrer le fichier.':'Export impossible pour le moment, réessayez.');b.disabled=false;b.textContent='Télécharger le fichier Excel'}
+  const lbl=b.textContent;b.disabled=true;b.textContent='Préparation…';
+  try{const X=await loadXL();const name='carnet-ruches-'+today()+'.xlsx';await saveXlsx(X,buildWb(X),name);exported=name;mailAuto=false;render()}
+  catch(e){xlErr(e);b.disabled=false;b.textContent=lbl}
+}
+/* Mail avec le fichier Excel joint. Un lien mailto: ne peut pas porter de pièce jointe (RFC 6068) :
+   on passe par le menu de partage du téléphone (Web Share API avec fichiers), où l'on choisit Mail.
+   Le partage doit partir directement du clic : le classeur est fabriqué sans attente quand la
+   bibliothèque Excel est déjà chargée (elle l'est dès l'ouverture de l'onglet Registre).
+   Si le navigateur ne sait pas partager ce fichier, repli : téléchargement + mail pré-rempli. */
+async function mailXlsx(b){
+  const lbl=b.textContent,name='carnet-ruches-'+today()+'.xlsx',m=mailTxt();
+  try{
+    let X=window.XLSX;if(!X){b.disabled=true;b.textContent='Préparation…';X=await loadXL()}
+    const wb=buildWb(X);
+    const file=new File([X.write(wb,{bookType:'xlsx',type:'array'})],name,{type:XMIME});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:m.subject,text:m.body});exported='';render();toast('Mail préparé avec le fichier joint.');return}
+      catch(e){if(e&&e.name==='AbortError'){b.disabled=false;b.textContent=lbl;toast('Envoi annulé.');return}}
+    }
+    await saveXlsx(X,wb,name);exported=name;mailAuto=true;render();
+  }catch(e){xlErr(e);b.disabled=false;b.textContent=lbl}
 }
 
 const nom=()=>($('#nom').value||'').trim();
@@ -500,9 +523,9 @@ function vRegistre(){
   <div class="box"><h2 style="margin-top:14px">Récapitulatif Excel à envoyer</h2>
   <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Un classeur avec tous les ruchers : ruches, alertes et rappels, actions, visites et traitements.</p>
   <label class="f" for="mailto" style="margin-top:4px">Adresse du destinataire (facultatif)</label><input id="mailto" type="email" inputmode="email" value="${esc(LS.get('mailto',''))}" placeholder="prenom@exemple.fr" autocomplete="email">
-  <div class="row" style="margin-top:10px"><button class="pri" data-act="xlsx">Télécharger le fichier Excel</button></div>
-  ${exported?`<div class="ok" style="margin-top:12px"><b>${esc(exported)} téléchargé.</b> Joignez-le à votre mail${LS.get('mailto','')?` pour <span style="overflow-wrap:anywhere">${esc(LS.get('mailto',''))}</span>`:''}.<div class="row" style="margin-top:8px"><a class="btn sm" href="${esc(mailHref())}">Ouvrir un mail pré-rempli</a></div></div>`:''}
-  <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Sur iPhone, l'enregistrement ouvre le menu de partage : choisissez Mail pour l'envoyer directement. Ailleurs, le fichier arrive dans vos téléchargements.</p></div>
+  <div class="row" style="margin-top:10px"><button class="pri" data-act="xlsxmail">Envoyer par mail, Excel joint</button><button data-act="xlsx">Télécharger seulement</button></div>
+  <p style="font-size:13px;color:var(--mute);margin:10px 0 0">Sur iPhone, le menu de partage s'ouvre : choisissez <b>Mail</b>. Le fichier Excel est déjà en pièce jointe et le message est rempli. Il reste à saisir le destinataire dans le champ « À »${LS.get('mailto','')?` (<span style="overflow-wrap:anywhere">${esc(LS.get('mailto',''))}</span>)`:''} : le menu de partage ne permet pas de le pré-remplir.</p>
+  ${exported?`<div class="ok" style="margin-top:12px"><b>${esc(exported)} téléchargé.</b> ${mailAuto?'Ce navigateur ne sait pas joindre le fichier tout seul : ouvrez le mail pré-rempli puis ajoutez-y le fichier':'Joignez-le à votre mail'}${LS.get('mailto','')?` pour <span style="overflow-wrap:anywhere">${esc(LS.get('mailto',''))}</span>`:''}.<div class="row" style="margin-top:8px"><a class="btn sm" href="${esc(mailHref())}">Ouvrir un mail pré-rempli</a></div></div>`:''}</div>
   ${vSync()}
   <div class="box"><h2 style="margin-top:14px">Sauvegarde des données (JSON)</h2>
   <p style="font-size:14px;color:var(--mute);margin:0 0 8px">Un fichier qui contient tout le carnet : ruchers, ruches, visites, actions et réglages. Rangez-le dans iCloud Drive pour garder une copie ou passer les données d'un appareil à l'autre.</p>
@@ -610,6 +633,7 @@ document.addEventListener('click',async e=>{
   if(act==='delvisite'){if(!await ask('Supprimer cette visite ?'))return;await del('visites',id).catch(()=>{});return}
   if(act==='delrucher'){if(!await ask('Supprimer ce rucher, toutes ses ruches et leur historique ?'))return;for(const r of S.ruches.filter(r=>r.rucher===id)){for(const v of S.visites.filter(v=>v.ruche===r.id))await del('visites',v.id).catch(()=>{});for(const a of S.actions.filter(a=>a.ruche===r.id))await del('actions',a.id).catch(()=>{});await del('ruches',r.id).catch(()=>{})}await del('ruchers',id).catch(()=>{});return}
   if(act==='xlsx'){exportXlsx(b);return}
+  if(act==='xlsxmail'){mailXlsx(b);return}
   if(act==='json'){exportJson(b);return}
   if(act==='copycsv'){const rows=[...document.querySelectorAll('#app table.stack tr')].map(tr=>[...tr.cells].map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(';'));try{await navigator.clipboard.writeText(rows.join('\n'));toast('Tableau copié : collez-le dans un tableur.')}catch(err){toast('Copie refusée par le navigateur.')}return}
 });
@@ -618,7 +642,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='filtre'){LS.set('filtre',t.value);render()}
   else if(t.id==='nom')LS.set('nom',t.value.trim());
-  else if(t.id==='mailto'){LS.set('mailto',t.value.trim());if(exported)render()}
+  else if(t.id==='mailto'){LS.set('mailto',t.value.trim());render()}
   else if(t.id==='imp'){const f=t.files&&t.files[0];if(f)await importJson(f);t.value=''}
   else if(t.id==='regY'){LS.set('regY',+t.value);render()}
   else if(t.id==='iv'){const n=Math.min(120,Math.max(3,+t.value||21));await putCfg({intervalle:n})}
