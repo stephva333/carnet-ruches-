@@ -1,6 +1,6 @@
 {
- "name": "Carnet de ruches",
- "short_name": "Ruches",
+ "name": "BeeHives",
+ "short_name": "BeeHives",
  "description": "Fiches de visite, alertes et registre des traitements du rucher.",
  "lang": "fr",
  "id": "./",
