@@ -22,6 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15100a);--ink:light-dark(#2b1a0b,#f6ead2);--mute:light-dark(#76624c,#b9a68a);--line:light-dark(#eadfc9,#3a2d1d);--card:light-dark(#fffaf0,#211910);--honey:#f2b01e;--hd:light-dark(#9a6200,#f2b01e);--red:light-dark(#c4321b,#ff7f62);--ok:light-dark(#3d7a2a,#93d47e);--sel:light-dark(#2b1a0b,#f2b01e);--selink:light-dark(#fff,#15100a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{touch-action:pan-y pinch-zoom}nav,.scroll{touch-action:auto}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(26px,5vw,36px);font-weight:800}h2{font-size:22px;font-weight:600;margin:28px 0 10px}h3{font-size:17px;font-weight:600}
@@ -650,7 +651,40 @@ document.addEventListener('change',async e=>{
   else if(t.dataset.k&&t.type==='date'){setPath(F,t.dataset.k,t.value);render()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel){sel=null;render()}});
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{render();scrollTo(0,0);showTab()});
+
+/* ---------- balayage horizontal : onglet suivant ou précédent ----------
+   Sans effet depuis les bords (geste retour d'iOS), la barre d'onglets, un champ, une zone qui
+   défile en largeur, une fenêtre ouverte ou une page zoomée. La visite en cours reste dans F. */
+function showTab(){const n=$('#nav'),a=n.querySelector('[aria-current]');if(a)n.scrollLeft=a.offsetLeft-(n.clientWidth-a.offsetWidth)/2}
+const EDGE=30;let sw=null;
+function swipeOk(t){
+  if(sel||document.querySelector('.ask,.modal')||(window.visualViewport&&visualViewport.scale>1.05))return false;
+  if(t.closest('nav,input,select,textarea'))return false;
+  for(let e=t;e&&e!==document.body;e=e.parentElement)if(e.scrollWidth>e.clientWidth+1&&/auto|scroll/.test(getComputedStyle(e).overflowX))return false;
+  return true;
+}
+function swipeTo(dir){
+  const tabs=[...document.querySelectorAll('#nav a')],i=tabs.findIndex(a=>a.hasAttribute('aria-current')),n=tabs[i+dir];
+  if(!n)return;
+  if(['#n-rc','#n-lieu','#n-num'].some(q=>$(q)&&$(q).value.trim())){toast('Terminez ou effacez d\'abord l\'ajout en cours.');return}
+  const ae=document.activeElement;if(ae&&$('#app').contains(ae))ae.blur();
+  location.hash=n.getAttribute('href');
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&$('#app').animate)$('#app').animate([{transform:`translateX(${dir*40}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});
+}
+document.addEventListener('touchstart',e=>{
+  sw=null;if(e.touches.length!==1)return;
+  const p=e.touches[0];if(p.clientX<EDGE||p.clientX>innerWidth-EDGE||!swipeOk(e.target))return;
+  sw={x:p.clientX,y:p.clientY,t:e.timeStamp,dy:0};
+},{passive:true});
+document.addEventListener('touchmove',e=>{if(sw)sw.dy=Math.max(sw.dy,Math.abs(e.touches[0].clientY-sw.y))},{passive:true});
+document.addEventListener('touchcancel',()=>{sw=null},{passive:true});
+document.addEventListener('touchend',e=>{
+  const s=sw;sw=null;if(!s)return;
+  const dx=e.changedTouches[0].clientX-s.x;
+  if(Math.abs(dx)<60||Math.abs(dx)<2*s.dy||e.timeStamp-s.t>700||String(getSelection()))return;
+  swipeTo(dx<0?1:-1);
+},{passive:true});
 $('#nom').value=LS.get('nom','');
 
 /* ---------- démarrage : base partagée ou mode local ---------- */
