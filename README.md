@@ -1,4 +1,4 @@
-# BeeHives, carnet de ruches (PWA)
+# Carnet de ruches (PWA)
 
 Version installable du carnet de ruches, hébergée sur GitHub Pages.
 
