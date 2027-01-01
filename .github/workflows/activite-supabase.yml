@@ -1,0 +1,24 @@
+# Quelques lectures par jour pour limiter le risque de mise en pause du projet
+# Supabase gratuit. Lecture seule : aucune donnée n'est ajoutée, modifiée ou effacée.
+# GitHub arrête les tâches planifiées d'un dépôt public après 60 jours sans activité :
+# onglet Actions > Activité Supabase > Enable workflow pour relancer.
+name: Activité Supabase
+
+on:
+  schedule:
+    - cron: '17 1,5,9,13,17,21 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/**']
+
+permissions:
+  contents: read
+
+jobs:
+  lecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire la base
+        run: bash .github/activite-supabase.sh
