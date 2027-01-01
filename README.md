@@ -17,3 +17,7 @@ Renseigner `SUPA.url` et `SUPA.key` dans `index.html` (URL du projet et clé **p
 - Fusion : pour chaque fiche, la version la plus récente (`maj`) gagne, côté app comme côté base (déclencheur SQL).
 - Rien n'est jamais effacé en ligne : une suppression est une fiche marquée `supprime` qui garde son contenu, chaque version remplacée est copiée dans `fiches_historique`, et l'app n'a pas le droit `delete`.
 - Sécurité au niveau des lignes : chaque compte ne lit et n'écrit que ses propres fiches.
+
+## Limiter le risque de mise en pause (Supabase gratuit)
+
+`.github/workflows/activite-supabase.yml` lit la table `fiches` six fois par jour avec la clé publique, sans compte. Le refus de PostgreSQL (code 42501) est la réponse attendue ; aucune donnée n'est lue ni modifiée. Ce n'est pas une garantie : Supabase ne publie pas de seuil précis. GitHub arrête les tâches planifiées d'un dépôt public après 60 jours sans activité : onglet Actions > Activité Supabase > Enable workflow.
